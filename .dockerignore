@@ -1,0 +1,17 @@
+# Keep the build context to what the image build needs:
+# package.json, pnpm-lock.yaml, index.html, tsconfig.json, vite.config.ts, src/, public/, deploy/nginx/
+.git
+.github
+.gitignore
+node_modules
+dist
+coverage
+deploy/k8s
+docker-compose.yml
+README.md
+*.log
+.env
+.env.*
+.DS_Store
+.idea
+.vscode

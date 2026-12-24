@@ -1,0 +1,40 @@
+/**
+ * Cấu hình cá nhân. Sửa file này để đổi tên, màu áo, màu xe và các địa điểm.
+ * Mã khu phố hợp lệ nằm trong PLACES của src/world/roadGraph.ts.
+ */
+export const ME = {
+  /** Tên hiện trên giao diện. */
+  name: 'Tôi',
+  /** Tên người dùng hiện trong terminal. */
+  termUser: 'me',
+
+  /** Khu phòng trọ, văn phòng, quán cà phê quen, phòng gym. */
+  home: 'thanh_xuan',
+  office: 'hai_ba_trung',
+  cafe: 'tay_ho',
+  gym: 'gym_thanh_xuan',
+
+  /**
+   * Các điểm đi qua trên đường đi làm (đi vòng ngắm cảnh cho đủ 20 phút).
+   * Để mảng rỗng nếu muốn đi đường ngắn nhất.
+   */
+  commuteVia: ['dong_da', 'cot_co', 'ho_guom_tay_bac', 'ho_guom_dong_bac'],
+  cafeVia: ['ho_tay_nam'],
+
+  look: {
+    skin: '#f7cba6',
+    hair: '#2b2431',
+    shirt: '#3d9bff',
+    pants: '#3c4763',
+    shoes: '#fafafa',
+    glasses: true,
+  },
+
+  bike: {
+    color: '#e9483d',
+    plate: '29-B1 686.86',
+  },
+
+  /** Lấy thời tiết thật của Hà Nội từ Open-Meteo. Tắt thì dùng thời tiết ngẫu nhiên theo ngày. */
+  liveWeather: true,
+};

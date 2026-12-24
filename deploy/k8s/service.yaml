@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: my-life
+  labels:
+    app.kubernetes.io/name: my-life
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: my-life
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
