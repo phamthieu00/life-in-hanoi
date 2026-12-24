@@ -4,6 +4,25 @@ Trang web 3D phong cách hoạt hình mô phỏng một ngày của tôi, chạy
 Mở trang lúc nào thì nhân vật đang làm đúng việc của giờ đó: ngủ, đi xe máy đi làm, gõ terminal ở
 văn phòng, ăn phở và uống trà đá buổi trưa, về phòng code tiếp, cuối tuần ngồi cà phê.
 
+**Xem trực tiếp: https://quangthieu.pages.dev/**
+
+![Nhân vật đi xe máy, đang chờ đèn đỏ ở ngã tư](docs/screenshots/xe-may.jpg)
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/van-phong.jpg" alt="Nhân vật ngồi code trước hai màn hình ở văn phòng" /><br />Làm việc ở văn phòng</td>
+    <td width="50%"><img src="docs/screenshots/neovim.jpg" alt="Cửa sổ neovim với khung Claude Code bên phải" /><br />Code bằng neovim, nhờ Claude Code phụ một tay</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/gym.jpg" alt="Nhân vật squat với tạ trong phòng gym" /><br />Sáng sớm ở phòng gym</td>
+    <td width="50%"><img src="docs/screenshots/an-trua.jpg" alt="Nhân vật ăn phở với bạn ở quán vỉa hè" /><br />Phở bò và trà đá vỉa hè</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/tet.jpg" alt="Phòng trọ có cành đào và bánh chưng, nhân vật ngồi code buổi tối" /><br />Buổi tối ở phòng trọ, dịp Tết</td>
+    <td width="50%"><img src="docs/screenshots/noel.jpg" alt="Quán cà phê có cây thông, nhân vật đội mũ ông già Noel" /><br />Cà phê tối với bạn, đêm Noel</td>
+  </tr>
+</table>
+
 ## Chạy
 
 ```bash
