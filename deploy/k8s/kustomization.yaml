@@ -1,7 +1,7 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# namespace: my-life        # optional: the namespace must already exist
+# namespace: life-in-hanoi        # optional: the namespace must already exist
 
 resources:
   - deployment.yaml
@@ -9,6 +9,6 @@ resources:
   - ingress.yaml
 
 images:
-  - name: REGISTRY/my-life          # matches the placeholder in deployment.yaml, leave as is
-    newName: REGISTRY/my-life       # PLACEHOLDER: e.g. ghcr.io/<owner>/my-life
+  - name: REGISTRY/life-in-hanoi          # matches the placeholder in deployment.yaml, leave as is
+    newName: REGISTRY/life-in-hanoi       # PLACEHOLDER: e.g. ghcr.io/<owner>/life-in-hanoi
     newTag: TAG                     # PLACEHOLDER: an immutable tag (version or commit sha), not "latest"

@@ -30,4 +30,4 @@ jobs:
       - uses: actions/checkout@v7
       # Build only. Publishing is deliberately not configured: choose a registry first,
       # then add a login step and push with an immutable tag (for example the commit sha).
-      - run: docker build -t my-life:ci .
+      - run: docker build -t life-in-hanoi:ci .

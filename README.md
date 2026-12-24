@@ -78,8 +78,8 @@ Image dùng nginx không đặc quyền: chạy bằng uid 101, lắng nghe cổ
 đọc, chỉ cần ghi vào `/tmp`. Kiểm tra sức khoẻ ở `/healthz`.
 
 ```bash
-docker build -t my-life:local .
-docker run --rm -p 8080:8080 --read-only --tmpfs /tmp my-life:local   # http://localhost:8080
+docker build -t life-in-hanoi:local .
+docker run --rm -p 8080:8080 --read-only --tmpfs /tmp life-in-hanoi:local   # http://localhost:8080
 docker compose up --build -d                                          # hoặc dùng compose
 HOST_PORT=9000 docker compose up --build -d                           # đổi cổng trên máy
 ```
@@ -93,13 +93,13 @@ dụng cần thay các giá trị giữ chỗ:
 
 | Giá trị giữ chỗ | Ở file | Thay bằng |
 |---|---|---|
-| `REGISTRY/my-life` (dòng `newName`) và `TAG` (dòng `newTag`) | `deploy/k8s/kustomization.yaml` | Tên image trên registry của bạn và một tag cố định |
-| `my-life.example.com` | `deploy/k8s/ingress.yaml` | Tên miền thật |
+| `REGISTRY/life-in-hanoi` (dòng `newName`) và `TAG` (dòng `newTag`) | `deploy/k8s/kustomization.yaml` | Tên image trên registry của bạn và một tag cố định |
+| `life-in-hanoi.example.com` | `deploy/k8s/ingress.yaml` | Tên miền thật |
 | `INGRESS_CLASS` | `deploy/k8s/ingress.yaml` | IngressClass của cụm |
 | Khối `tls:` và annotation cert-manager (đang để trong chú thích) | `deploy/k8s/ingress.yaml` | Bỏ chú thích nếu dùng HTTPS |
 
 ```bash
-docker build -t REGISTRY/my-life:TAG . && docker push REGISTRY/my-life:TAG
+docker build -t REGISTRY/life-in-hanoi:TAG . && docker push REGISTRY/life-in-hanoi:TAG
 kubectl kustomize deploy/k8s     # xem trước, chỉ chạy trên máy
 kubectl apply -k deploy/k8s
 ```
@@ -108,3 +108,9 @@ Cấu hình nginx ở `deploy/nginx/`. Chính sách CSP trong `security-headers.
 `https://api.open-meteo.com`; nếu sau này trang tải tài nguyên từ tên miền khác thì phải bổ sung.
 CI (`.github/workflows/ci.yml`) chạy test, build và build thử image mỗi lần push, chưa có bước đẩy
 image lên registry.
+
+## Giấy phép
+
+Mã nguồn theo giấy phép [MIT](LICENSE). Model 3D và font đi kèm giữ giấy phép riêng của tác giả gốc, xem
+[public/models/CREDITS.md](public/models/CREDITS.md) và
+[src/terminal/nvim/CREDITS.md](src/terminal/nvim/CREDITS.md).

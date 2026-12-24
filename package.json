@@ -1,7 +1,7 @@
 {
-  "name": "my-life",
+  "name": "life-in-hanoi",
   "version": "1.0.0",
-  "description": "",
+  "description": "A 3D cartoon simulation of a day in Hanoi, running in real time.",
   "main": "index.js",
   "scripts": {
     "dev": "vite",
@@ -11,8 +11,8 @@
     "test": "vitest run"
   },
   "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "author": "Quang Thiều",
+  "license": "MIT",
   "devEngines": {
     "packageManager": {
       "name": "pnpm",

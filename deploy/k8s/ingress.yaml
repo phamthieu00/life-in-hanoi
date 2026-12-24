@@ -1,25 +1,25 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: my-life
+  name: life-in-hanoi
   labels:
-    app.kubernetes.io/name: my-life
+    app.kubernetes.io/name: life-in-hanoi
   # annotations:
   #   cert-manager.io/cluster-issuer: CLUSTER_ISSUER   # PLACEHOLDER, only with cert-manager
 spec:
   ingressClassName: INGRESS_CLASS      # PLACEHOLDER: the cluster's IngressClass (kubectl get ingressclass)
   rules:
-    - host: my-life.example.com        # PLACEHOLDER: the real host name
+    - host: life-in-hanoi.example.com        # PLACEHOLDER: the real host name
       http:
         paths:
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: my-life
+                name: life-in-hanoi
                 port:
                   name: http
   # tls:
   #   - hosts:
-  #       - my-life.example.com        # PLACEHOLDER: same host as above
-  #     secretName: my-life-tls
+  #       - life-in-hanoi.example.com        # PLACEHOLDER: same host as above
+  #     secretName: life-in-hanoi-tls
