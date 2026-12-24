@@ -582,16 +582,9 @@ body {
     max-height: 60px;
   }
 
-  /* relative để chữ ký vẫn bám dưới các nút. */
   .top-right {
-    position: relative;
-    inset: auto;
+    position: static;
     grid-area: 1 / 4;
-  }
-
-  /* Bảng điều khiển thả xuống đúng chỗ chữ ký thì nhường chỗ. */
-  .hud:has(.controls-open) .signature {
-    display: none;
   }
 
   .top-right .btn {
