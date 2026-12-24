@@ -95,6 +95,12 @@ describe('neovim', () => {
     expect(pieces).toHaveLength(3);
   });
 
+  it('chú thích khối tô một màu, còn trong Python thì không phải chú thích', () => {
+    expect(highlight('/** Ít nhất là 1. */', 'typescript')).toHaveLength(1);
+    expect(highlight('x = a /* b', 'python').map((r) => r.t).join('')).toBe('x = a /* b');
+    expect(highlight('a // b # c', 'python').map((r) => r.t).join('')).toBe('a // b # c');
+  });
+
   it('tô màu không làm mất chữ', () => {
     for (const p of Object.values(PROJECTS)) {
       for (const f of p.open) for (const l of f.text.split('\n')) expect(highlight(l, f.lang).map((r) => r.t).join('')).toBe(l);

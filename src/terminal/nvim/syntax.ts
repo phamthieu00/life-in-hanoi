@@ -65,7 +65,7 @@ const S = {
   tag: { c: C.cyan },
 } satisfies Record<string, Style>;
 
-const CODE = /(\/\/.*|#.*)|([rf]?"""[^"]*(?:"""|$)|[rf]*"(?:\\.|[^"\\])*"?|[rf]?'(?:\\.|[^'\\])*'?|`(?:\\.|[^`\\])*`?)|(@\w+)|(\b\d[\w.]*)|([A-Za-z_]\w*)|([-+*/%=<>!&|?:~^]+)|([()[\]{}.,;])|(\s+)|(.)/g;
+const CODE = /(\/\*.*?(?:\*\/|$)|\/\/.*|#.*)|([rf]?"""[^"]*(?:"""|$)|[rf]*"(?:\\.|[^"\\])*"?|[rf]?'(?:\\.|[^'\\])*'?|`(?:\\.|[^`\\])*`?)|(@\w+)|(\b\d[\w.]*)|([A-Za-z_]\w*)|([-+*/%=<>!&|?:~^]+)|([()[\]{}.,;])|(\s+)|(.)/g;
 
 function code(line: string, rules: Rules): Run[] {
   const out: Run[] = [];
@@ -75,9 +75,9 @@ function code(line: string, rules: Rules): Run[] {
     const t = m[0];
     if (m[1] !== undefined) {
       // Dấu mở chú thích của ngôn ngữ khác thì chỉ là ký tự thường.
-      if (t.startsWith(rules.comment)) out.push({ t, ...S.comment });
+      if (t.startsWith(rules.comment) || (t.startsWith('/*') && rules.comment === '//')) out.push({ t, ...S.comment });
       else {
-        const head = rules.comment === '#' ? '//' : '#';
+        const head = t.startsWith('#') ? '#' : t.slice(0, 2);
         out.push({ t: head, ...S.operator });
         CODE.lastIndex = m.index + head.length;
       }
