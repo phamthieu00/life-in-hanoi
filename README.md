@@ -69,7 +69,7 @@ mục `dist/`, đặt ở đâu cũng chạy được.
 
 ```bash
 pnpm build
-pnpm dlx wrangler pages deploy dist --project-name my-life
+pnpm dlx wrangler pages deploy dist --project-name quangthieu
 ```
 
 ### Docker
