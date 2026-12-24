@@ -473,6 +473,33 @@ canvas {
   }
 }
 
+/* ---------- Chữ ký tác giả ---------- */
+
+.signature {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  padding: 1px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+a.signature {
+  pointer-events: auto;
+}
+
+a.signature:hover,
+a.signature:focus-visible {
+  background: #ffe08a;
+}
+
 /* ---------- Terminal phóng to ---------- */
 
 .term-wrap {

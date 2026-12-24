@@ -4,9 +4,12 @@
  */
 export const ME = {
   /** Tên hiện trên giao diện. */
-  name: 'Tôi',
+  name: 'Quang Thiều',
   /** Tên người dùng hiện trong terminal. */
-  termUser: 'me',
+  termUser: 'quangthieu',
+
+  /** Chữ ký ở góc màn hình. Có `link` thì bấm vào sẽ mở trang đó. Tiêu đề trang nằm ở index.html. */
+  signature: { name: 'Quang Thiều', link: '' },
 
   /** Khu phòng trọ, văn phòng, quán cà phê quen, phòng gym. */
   home: 'thanh_xuan',

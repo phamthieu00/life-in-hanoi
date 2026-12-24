@@ -83,6 +83,19 @@ function Timeline({ r }: { r: Resolved }) {
   );
 }
 
+/** Chữ ký tác giả, nằm ngay dưới các nút góc phải. */
+function Signature() {
+  const { name, link } = ME.signature;
+  const text = `Made by ${name}`;
+  return link ? (
+    <a className="signature" href={link} target="_blank" rel="noreferrer">
+      {text}
+    </a>
+  ) : (
+    <span className="signature">{text}</span>
+  );
+}
+
 export function Hud() {
   const [, tick] = useState(0);
   const speed = useApp((s) => s.speed);
@@ -185,6 +198,7 @@ export function Hud() {
           <span className="btn-label"> Terminal</span>
         </button>
         <SoundToggle />
+        <Signature />
       </div>
 
       <div className="bottom">
