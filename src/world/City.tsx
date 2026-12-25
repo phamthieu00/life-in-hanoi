@@ -17,7 +17,7 @@ const SIDE = ROAD_HALF + 2.4;
 const DEPTH = 15;
 const FLOOR_H = 3.1;
 
-const HOUSE_TINTS = ['#f8e6a8', '#f5ecd9', '#d3ead8', '#d2e5f3', '#f7d0b9', '#f4c9d2', '#e6e6e6', '#b0dad3', '#eccb72', '#ffffff', '#f2b8a0', '#c8d6f0'];
+export const HOUSE_TINTS = ['#f8e6a8', '#f5ecd9', '#d3ead8', '#d2e5f3', '#f7d0b9', '#f4c9d2', '#e6e6e6', '#b0dad3', '#eccb72', '#ffffff', '#f2b8a0', '#c8d6f0'];
 const SIGN_COLORS = ['#e63946', '#118ab2', '#06a77d', '#f77f00', '#7b2cbf', '#d62828', '#0077b6'];
 const FRAME_COLORS = ['#3d7a5c', '#7a5236', '#f4f4f4', '#365f91', '#8a8f98'];
 const TREE_TINTS = ['#5fb85a', '#4ea651', '#74c365', '#3f9b54', '#66bb6a', '#5fb85a', '#4ea651', '#f2a7c3', '#c9a0e8', '#ffd166'];
@@ -139,7 +139,7 @@ function makeGlass(seed: number, base: string): Facade {
   });
 }
 
-function boxMats(f: Facade, allSides = false): THREE.Material[] {
+export function boxMats(f: Facade, allSides = false): THREE.Material[] {
   const side = new THREE.MeshToonMaterial({ color: '#f2ece0', gradientMap });
   const roof = new THREE.MeshToonMaterial({ color: '#c9c2b6', gradientMap });
   const front = new THREE.MeshToonMaterial({
@@ -154,24 +154,41 @@ function boxMats(f: Facade, allSides = false): THREE.Material[] {
 }
 
 /** Khối hộp đơn vị có gốc ở đáy. */
-const UNIT_BOX = (() => {
+export const UNIT_BOX = (() => {
   const g = new THREE.BoxGeometry(1, 1, 1);
   g.translate(0, 0.5, 0);
   return g;
 })();
 
+/** Cây ven đường: thân và tán (tán nhuộm màu theo từng cây). */
+export function treeGeos(): { trunk: THREE.BufferGeometry; crown: THREE.BufferGeometry } {
+  const trunk = G.cyl(0.2, 0.3, 3.4, 7).clone();
+  trunk.translate(0, 1.7, 0);
+  const ico = (r: number) => new THREE.IcosahedronGeometry(r, 1);
+  const crown = bake([
+    { g: ico(2.3), c: '#ffffff', p: [0, 5.1, 0] },
+    { g: ico(1.5), c: '#f1f1f1', p: [1.4, 4.2, 0.4] },
+    { g: ico(1.6), c: '#e6e6e6', p: [-1.1, 4.4, -0.7] },
+  ]);
+  return { trunk, crown };
+}
+
 interface Site {
-  kind: 'home' | 'office' | 'cafe' | 'gym';
+  kind: 'home' | 'office' | 'cafe' | 'gym' | 'court' | 'beer';
   x: number;
   z: number;
   /** Mặt tiền quay về hướng nào. */
   ry: number;
 }
 
-export const SITES: Site[] = (['home', 'office', 'cafe', 'gym'] as const).map((kind) => {
+const siteOf = (kind: Site['kind']): Site => {
   const b = placeBuilding(ME[kind], kind === 'office' ? 24 : 12);
   return { kind, x: b.x, z: b.z, ry: b.sz > 0 ? Math.PI : 0 };
-});
+};
+const MAIN_SITES = (['home', 'office', 'cafe', 'gym'] as const).map(siteOf);
+/** Thêm sau: nhà và cây trùng chỗ được lọc khi thành phố đã dựng xong, để dãy số ngẫu nhiên và hình dạng phố giữ nguyên. */
+const LATER_SITES = (['court', 'beer'] as const).map(siteOf);
+export const SITES: Site[] = [...MAIN_SITES, ...LATER_SITES];
 
 function sidePoint(e: Edge, t: number, sg: number, off: number): [number, number] {
   return e.horiz ? [e.ax + t, e.az + sg * off] : [e.ax + sg * off, e.az + t];
@@ -200,7 +217,7 @@ function buildCity() {
   const kenney: { file: string; p: V3; s: number; ry: number }[] = [];
   const wires: number[] = [];
 
-  const nearSite = (x: number, z: number, r: number) => SITES.some((s) => Math.hypot(s.x - x, s.z - z) < r);
+  const nearSite = (x: number, z: number, r: number) => MAIN_SITES.some((s) => Math.hypot(s.x - x, s.z - z) < r);
   const tree = (x: number, z: number, s = R(0.8, 1.35)) =>
     trees.push({ p: [x, 0, z], ry: R(0, 6.28), s: [s, s * R(0.9, 1.2), s], c: pick(TREE_TINTS) });
 
@@ -357,6 +374,12 @@ function buildCity() {
     }
   }
 
+  const clear = (list: Inst[], r: number) => list.filter(({ p }) => !LATER_SITES.some((s) => Math.hypot(s.x - p[0], s.z - p[2]) < r));
+  houses.forEach((list, i) => (houses[i] = clear(list, 14)));
+  towers.forEach((list, i) => (towers[i] = clear(list, 24)));
+  for (const list of [awnings, huts, tanks]) list.splice(0, list.length, ...clear(list, 15));
+  trees.splice(0, trees.length, ...clear(trees, 9));
+
   return { houses, towers, awnings, tanks, huts, trees, poles, lamps, bulbs, glows, patches, crossings, kenney, wires, VARIANTS };
 }
 
@@ -444,6 +467,8 @@ const PIN = {
   office: { color: '#2ec4b6', label: '🏢 Văn phòng' },
   cafe: { color: '#b08968', label: '☕ Quán cà phê' },
   gym: { color: '#f94f8a', label: '🏋️ Phòng gym' },
+  court: { color: '#2a9d8f', label: '🏸 Sân cầu lông' },
+  beer: { color: '#ffb703', label: '🍺 Quán bia' },
 };
 
 function SiteBuilding({ site, mats }: { site: Site; mats: { home: THREE.Material[]; office: THREE.Material[] } }) {
@@ -485,6 +510,32 @@ function SiteBuilding({ site, mats }: { site: Site; mats: { home: THREE.Material
             <Box a={[4, 0.4, 0.3]} p={[0, 6.2, 5.7]} c="#ffd166" e="#ffd166" ei={0.8} />
             {[-2.3, -1.7, 1.7, 2.3].map((x) => (
               <Box key={x} a={[0.45, Math.abs(x) > 2 ? 1.2 : 1.8, 0.4]} p={[x, 6.2, 5.7]} c="#ffd166" e="#ffd166" ei={0.8} />
+            ))}
+          </>
+        )}
+        {site.kind === 'court' && (
+          <>
+            <Box a={[14, 6.5, 12]} p={[0, 3.25, 0]} c="#e8f1ee" />
+            <Cyl a={[7, 7, 12.2]} p={[0, 6.4, 0]} r={[Math.PI / 2, 0, 0]} s={[1, 1, 0.5]} c="#2a9d8f" seg={24} />
+            <Box a={[4.2, 3.4, 0.2]} p={[0, 1.7, 6.05]} c="#12355b" />
+            <Box a={[9, 1.3, 0.25]} p={[0, 5, 6.1]} c="#12355b" e="#48bfe3" ei={0.35} />
+            {[-5, 5].map((x) => (
+              <Box key={x} a={[2.4, 1.4, 0.15]} p={[x, 3.4, 6.05]} c="#9bd4ff" e="#9bd4ff" ei={0.4} />
+            ))}
+          </>
+        )}
+        {site.kind === 'beer' && (
+          <>
+            <Box a={[10, 7, 10]} p={[0, 3.5, -0.5]} c="#f7d0b9" />
+            <Box a={[10.6, 0.4, 10.6]} p={[0, 7.2, -0.5]} c="#0b5d3b" />
+            <Box a={[8.6, 3, 0.2]} p={[0, 1.7, 4.55]} c="#3b2f2f" e="#ffb347" ei={0.5} />
+            <Box a={[10, 0.16, 3]} p={[0, 3.9, 5.9]} r={[0.3, 0, 0]} c="#2a9d8f" />
+            <Box a={[7, 1.5, 0.3]} p={[0, 5.6, 4.7]} c="#0b5d3b" e="#ffd60a" ei={0.3} />
+            {[-3, 0, 3].map((x) => (
+              <group key={x} position={[x, 0, 7.2]}>
+                <Cyl a={[0.75, 0.75, 0.1]} p={[0, 0.8, 0]} c="#e63946" />
+                <Cyl a={[0.1, 0.1, 0.8]} p={[0, 0.4, 0]} c="#b5232f" />
+              </group>
             ))}
           </>
         )}
@@ -555,14 +606,7 @@ export function City({ visible }: { visible: boolean }) {
     );
 
     // Cây: thân và tán dùng chung vị trí.
-    const trunk = G.cyl(0.2, 0.3, 3.4, 7).clone();
-    trunk.translate(0, 1.7, 0);
-    const ico = (r: number) => new THREE.IcosahedronGeometry(r, 1);
-    const crown = bake([
-      { g: ico(2.3), c: '#ffffff', p: [0, 5.1, 0] },
-      { g: ico(1.5), c: '#f1f1f1', p: [1.4, 4.2, 0.4] },
-      { g: ico(1.6), c: '#e6e6e6', p: [-1.1, 4.4, -0.7] },
-    ]);
+    const { trunk, crown } = treeGeos();
     group.add(makeInstanced(trunk, toonMat('#8a623f'), data.trees.map(({ c: _c, ...rest }) => rest)));
     group.add(makeInstanced(crown, vcMat, data.trees));
 

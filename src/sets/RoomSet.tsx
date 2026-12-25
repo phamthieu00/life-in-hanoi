@@ -30,7 +30,8 @@ import {
   type SpotDef,
 } from './common';
 import { LunchBox, RiceMeal } from './Meals';
-import { RoomSeason, useSeason } from './Seasonal';
+import { Fireworks } from '../world/Fireworks';
+import { RoomSeason, useFireworks, useSeason } from './Seasonal';
 
 const W = 7.4;
 const D = 5.6;
@@ -46,6 +47,7 @@ export const ROOM_SPOTS: Record<string, SpotDef> = {
   plant: { p: [-1.25, 0, 2.35], ry: -Math.PI / 2 },
   cat: { p: [2.05, 0, 0.9], ry: -Math.PI / 2 },
   floorTable: { p: [0.4, 0, 0.25], ry: 0, seat: 0.2 },
+  window: { p: [0.25, 0, -1.1], ry: Math.PI - 0.35 },
 };
 
 export const ROOM_CAM: CamDef = { focus: [0, 1.0, -0.3], pos: [7.0, 6.0, 8.0] };
@@ -78,6 +80,7 @@ export function RoomSet() {
   const bulbs = useMemo(() => STRING_COLORS.map((c) => newToon(c, { e: c, ei: 0 })), []);
   const term = terms.home;
   const season = useSeason();
+  const fireworks = useFireworks();
 
   useFrame((state) => {
     const f = stage.flags;
@@ -122,6 +125,8 @@ export function RoomSet() {
         <Laptop p={[1.0, 0.7, -2.0]} r={[0, Math.PI, 0]} />
       </group>
       <WindowPane p={[0.9, 1.95, -2.78]} size={[1.7, 1.1]} curtain="#ffc8dd" />
+      {/* Pháo hoa ở xa, thu nhỏ vừa khung cửa sổ và ép dẹt sát mặt kính. */}
+      {fireworks && <Fireworks p={[0.9, 1.42, -2.72]} s={[0.0045, 0.0055, 0.00005]} point={2.5} />}
 
       {/* Bàn máy tính dọc tường trái */}
       <group position={[-3.15, 0, 0.5]} rotation={[0, Math.PI / 2, 0]}>
@@ -173,7 +178,7 @@ export function RoomSet() {
       <Ball a={0.035} p={[-3.0, 1.1, -2.12]} c="#8d6e63" cast={false} />
       <Ball a={0.035} p={[-2.8, 1.1, -2.12]} c="#8d6e63" cast={false} />
       {/* Mùa Noel / Tết: cây thông hoặc cành đào đứng thay chậu cây này. */}
-      {!season && <Plant p={[-1.85, 0, -2.4]} kind="tall" s={1.25} pot="#f4a261" />}
+      {season !== 'noel' && season !== 'tet' && <Plant p={[-1.85, 0, -2.4]} kind="tall" s={1.25} pot="#f4a261" />}
       <RoomSeason season={season} />
       <Cyl a={[0.2, 0.22, 0.04]} p={[-0.85, 0.02, -2.4]} c="#2c2f3a" />
       <Cyl a={[0.02, 0.02, 1.75]} p={[-0.85, 0.9, -2.4]} c="#2c2f3a" />

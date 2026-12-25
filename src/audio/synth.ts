@@ -267,7 +267,130 @@ export function meow(ctx: BaseAudioContext, dest: AudioNode, t: number, level: n
   release(v, amp);
 }
 
+/** Tiếng sấm: rền trầm lăn dài vài giây; sét gần (`far` nhỏ) thì có thêm tiếng "đoàng" ở đầu. */
+export function thunder(ctx: BaseAudioContext, dest: AudioNode, t: number, noise: AudioBuffer, o: { level: number; far: number; pan: number; muffled: boolean }): void {
+  const out = panner(ctx, o.pan);
+  const lp = filter(ctx, 'lowpass', o.muffled ? 220 : 900 - 550 * o.far, 0.4);
+  const amp = gain(ctx, 0);
+  const src = ctx.createBufferSource();
+  src.buffer = noise;
+  src.loop = true;
+  chain(src, lp, amp, out.node).connect(dest);
+  const dur = 3 + 2.5 * o.far;
+  const level = o.level * (1 - 0.55 * o.far);
+  amp.gain.setValueAtTime(0, t);
+  amp.gain.linearRampToValueAtTime(level, t + 0.04 + 0.5 * o.far);
+  // Rền từng đợt, mỗi đợt nhỏ dần.
+  const n = 5;
+  for (let i = 1; i <= n; i++) amp.gain.linearRampToValueAtTime(level * (1 - i / (n + 1)) * rnd(0.45, 1), t + 0.5 + ((dur - 0.7) * i) / n);
+  amp.gain.linearRampToValueAtTime(0, t + dur);
+  if (o.far < 0.4 && !o.muffled) {
+    const crack = gain(ctx, 0);
+    chain(src, filter(ctx, 'highpass', 1200, 0.5), crack, out.node);
+    envelope(crack.gain, t, level * 0.5, 0.003, 0.03, 0.35);
+  }
+  src.start(t, Math.random() * noise.duration);
+  src.stop(t + dur + 0.05);
+  release(src, out.node);
+}
+
+/** Một quả pháo hoa nổ ở xa: tiếng "bụp" trầm, rồi tia lửa lép bép. `muffled`: nghe từ trong nhà. */
+export function boom(ctx: BaseAudioContext, dest: AudioNode, t: number, noise: AudioBuffer, o: { level: number; pan: number; muffled: boolean }): void {
+  const out = panner(ctx, o.pan);
+  const lp = filter(ctx, 'lowpass', o.muffled ? 420 : 5200, 0.5);
+  chain(lp, out.node).connect(dest);
+  const thump = ctx.createOscillator();
+  thump.frequency.setValueAtTime(rnd(105, 130), t);
+  thump.frequency.exponentialRampToValueAtTime(42, t + 0.35);
+  const low = gain(ctx, 0);
+  chain(thump, low, lp);
+  const end = envelope(low.gain, t, o.level, 0.006, 0.05, 0.5);
+  thump.start(t);
+  thump.stop(end);
+
+  const burst = ctx.createBufferSource();
+  burst.buffer = noise;
+  burst.loop = true;
+  const body = gain(ctx, 0);
+  chain(burst, filter(ctx, 'lowpass', 900, 0.4), body, lp);
+  envelope(body.gain, t, o.level * 1.6, 0.004, 0.04, 0.6);
+  // Lép bép: vài chục hạt nhiễu cao tần rải rác sau tiếng nổ.
+  const crackle = gain(ctx, 0);
+  chain(burst, filter(ctx, 'highpass', 2600, 0.7), crackle, lp);
+  crackle.gain.setValueAtTime(0, t);
+  for (let i = 0; i < 14; i++) {
+    const at = t + 0.3 + i * 0.07 + rnd(0, 0.05);
+    crackle.gain.setValueAtTime(o.level * rnd(0.3, 0.9) * (1 - i / 16), at);
+    crackle.gain.setTargetAtTime(0, at + 0.004, 0.008);
+  }
+  burst.start(t, Math.random() * noise.duration);
+  burst.stop(t + 1.6);
+  release(burst, out.node);
+}
+
 /** Tiếng cốc chén chạm nhau khe khẽ ở quán. */
+export function bark(ctx: BaseAudioContext, dest: AudioNode, t: number, level: number): void {
+  for (let i = 0; i < 2; i++) {
+    const at = t + i * 0.24;
+    const v = ctx.createOscillator();
+    v.type = 'sawtooth';
+    v.frequency.setValueAtTime(rnd(300, 340), at);
+    v.frequency.exponentialRampToValueAtTime(150, at + 0.13);
+    const amp = gain(ctx, 0);
+    amp.connect(dest);
+    chain(v, filter(ctx, 'bandpass', 750, 1.1), amp);
+    const end = envelope(amp.gain, at, level, 0.008, 0.03, 0.13);
+    v.start(at);
+    v.stop(end);
+    release(v, amp);
+  }
+}
+
+/** Vợt chạm cầu: một tiếng "bốp" khô và ngắn. */
+export function smack(ctx: BaseAudioContext, dest: AudioNode, t: number, noise: AudioBuffer, level: number, pan: number): void {
+  const out = panner(ctx, pan);
+  out.node.connect(dest);
+  const src = ctx.createBufferSource();
+  src.buffer = noise;
+  const amp = gain(ctx, 0);
+  chain(src, filter(ctx, 'bandpass', 1500, 1.4), amp, out.node);
+  const end = envelope(amp.gain, t, level, 0.001, 0.008, 0.06);
+  src.start(t, Math.random() * noise.duration * 0.5);
+  src.stop(end);
+  release(src, out.node);
+}
+
+/** Một nốt đàn ghi ta gảy nhẹ. */
+export function pluck(ctx: BaseAudioContext, dest: AudioNode, t: number, freq: number, level: number): void {
+  const v = ctx.createOscillator();
+  v.type = 'triangle';
+  v.frequency.value = freq;
+  const amp = gain(ctx, 0);
+  chain(v, filter(ctx, 'lowpass', 2200, 0.7), amp).connect(dest);
+  const end = envelope(amp.gain, t, level, 0.004, 0.02, 0.7);
+  v.start(t);
+  v.stop(end);
+  release(v, amp);
+}
+
+/** Lá cây sột soạt. */
+export function rustle(ctx: BaseAudioContext, dest: AudioNode, t: number, noise: AudioBuffer, level: number): void {
+  const src = ctx.createBufferSource();
+  src.buffer = noise;
+  src.loop = true;
+  const amp = gain(ctx, 0);
+  chain(src, filter(ctx, 'bandpass', 3200, 0.7), amp).connect(dest);
+  amp.gain.setValueAtTime(0, t);
+  for (let i = 0; i < 5; i++) {
+    amp.gain.setTargetAtTime(level * (1 - i / 6), t + i * 0.12, 0.015);
+    amp.gain.setTargetAtTime(level * 0.12, t + i * 0.12 + 0.05, 0.03);
+  }
+  amp.gain.setTargetAtTime(0, t + 0.62, 0.05);
+  src.start(t, Math.random() * noise.duration);
+  src.stop(t + 1);
+  release(src, amp);
+}
+
 export function clink(ctx: BaseAudioContext, dest: AudioNode, t: number, level: number, pan: number): void {
   const base = rnd(2300, 3400);
   const out = panner(ctx, pan);

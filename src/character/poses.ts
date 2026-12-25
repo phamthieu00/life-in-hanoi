@@ -31,7 +31,13 @@ export type PoseName =
   | 'crunch'
   | 'run'
   | 'read'
-  | 'talk';
+  | 'talk'
+  | 'wrap'
+  | 'offer'
+  | 'watch'
+  | 'racket'
+  | 'toast'
+  | 'strum';
 
 export interface Pose {
   /** Độ cao hông. */
@@ -99,6 +105,20 @@ function seated(p: Pose, seat: number) {
   p.sl = p.sr = 1.5;
 }
 
+/** Các dáng không rảnh tay để vẫy: đang lái, đang ngủ, đang tập, đang hoảng. */
+const BUSY = new Set<PoseName>(['ride', 'rideStop', 'sleep', 'panic', 'cheer', 'press', 'crunch', 'row', 'overhead', 'curl', 'squat', 'run', 'racket', 'toast', 'strum']);
+export const canWave = (pose: PoseName): boolean => !BUSY.has(pose);
+
+/** Đè động tác vẫy tay phải lên dáng đang có. `toViewer`: hướng người xem so với hướng mặt (radian). */
+export function wave(p: Pose, t: number, toViewer: number): void {
+  p.arx = -0.25;
+  p.arz = -2.35 + Math.sin(t * 11) * 0.12;
+  p.fr = -0.35 + Math.sin(t * 11) * 0.3;
+  p.hy = Math.max(-1.15, Math.min(1.15, toViewer - p.twist));
+  p.hx = -0.08;
+  p.hz = 0.08;
+}
+
 export interface PoseInput {
   /** Độ cao hông khi ngồi. */
   seat: number;
@@ -106,6 +126,10 @@ export interface PoseInput {
   typing: number;
   /** Pha bước chân (radian). Bỏ trống thì bước đều theo thời gian. */
   step?: number | null;
+  /** Vung vợt: -1 lấy đà, 0 chạm cầu, 1 thu vợt; null là đang chờ cầu. */
+  swing?: number | null;
+  /** Tốc độ chạy trên sân. */
+  pace?: number;
 }
 
 export function computePose(p: Pose, name: PoseName, t: number, inp: PoseInput): void {
@@ -462,6 +486,110 @@ export function computePose(p: Pose, name: PoseName, t: number, inp: PoseInput):
       p.hy = Math.sin(t * 0.7) * 0.07;
       break;
     }
+
+    case 'wrap': {
+      // Ngồi bệt gói bánh: hai tay gấp lá, buộc lạt trước bụng.
+      p.y = inp.seat;
+      p.llx = p.lrx = -1.95;
+      p.llz = 0.25;
+      p.lrz = -0.25;
+      p.sl = p.sr = 2.1;
+      p.lean = 0.34;
+      const w = Math.sin(t * 2.6);
+      p.alx = -0.72 - 0.1 * w;
+      p.arx = -0.72 + 0.1 * w;
+      p.alz = -0.22 - 0.1 * Math.max(0, w);
+      p.arz = 0.22 - 0.1 * Math.min(0, w);
+      p.fl = -0.95 + 0.18 * w;
+      p.fr = -0.95 - 0.18 * w;
+      p.hx = 0.32 + 0.04 * Math.sin(t * 1.3);
+      break;
+    }
+
+    case 'offer': {
+      // Hai tay chắp trước ngực, cúi nhẹ theo nhịp.
+      const bow = pulse(t, 4.6, 2.2);
+      p.lean = 0.08 + 0.34 * bow;
+      p.alx = p.arx = -0.82;
+      p.alz = -0.3;
+      p.arz = 0.3;
+      p.fl = p.fr = -1.5;
+      p.hx = 0.12 + 0.12 * bow;
+      break;
+    }
+
+    case 'watch': {
+      // Đứng ngửa mặt xem pháo hoa, thỉnh thoảng giơ tay chỉ.
+      const point = pulse(t, 7.5, 2.8);
+      p.hx = -0.36 + Math.sin(t * 0.8) * 0.05;
+      p.hy = Math.sin(t * 0.5) * 0.28;
+      p.lean = -0.05;
+      p.arx = -2.3 * point;
+      p.arz = -0.1 - 0.15 * point;
+      p.fr = -0.12;
+      p.llz = 0.06;
+      p.lrz = -0.06;
+      break;
+    }
+
+    case 'racket': {
+      // Tay phải cầm vợt: chờ trước ngực, vòng ra sau đầu, vụt thẳng lên rồi thu về.
+      const s = inp.swing ?? -1;
+      const run = Math.min(1, (inp.pace ?? 0) / 2.2);
+      const step = Math.sin(t * 13) * run;
+      const ready: [number, number] = [-0.75, -1.3];
+      const back: [number, number] = [-2.9, -1.9];
+      const hit: [number, number] = [-2.75, -0.1];
+      const after: [number, number] = [-1.0, -0.35];
+      const [a, b, u] = s < -0.45 ? [ready, back, (s + 1) / 0.55] : s < 0 ? [back, hit, (s + 0.45) / 0.45] : s < 0.45 ? [hit, after, s / 0.45] : [after, ready, (s - 0.45) / 0.55];
+      p.arx = a[0] + (b[0] - a[0]) * u;
+      p.fr = a[1] + (b[1] - a[1]) * u;
+      p.arz = -0.12;
+      p.alx = -0.6;
+      p.alz = 0.35 + 0.5 * Math.max(0, 1 - Math.abs(s));
+      p.fl = -0.8;
+      p.y = STAND_Y - 0.04 + (s > -0.4 && s < 0.4 ? 0.09 * (1 - Math.abs(s) / 0.4) : 0);
+      p.lean = 0.14;
+      p.twist = s > -0.6 && s < 0.8 ? 0.35 * Math.sin((s + 0.6) * 2.2) : 0;
+      p.llx = -0.3 + step * 0.7;
+      p.lrx = -0.3 - step * 0.7;
+      p.sl = 0.55 + Math.max(0, -step) * 0.5;
+      p.sr = 0.55 + Math.max(0, step) * 0.5;
+      p.llz = 0.16;
+      p.lrz = -0.16;
+      p.hx = -0.22;
+      break;
+    }
+
+    case 'toast': {
+      // Ngồi ghế thấp, vươn tay cụng ly giữa bàn.
+      p.y = inp.seat;
+      p.llx = p.lrx = -1.95;
+      p.llz = 0.25;
+      p.lrz = -0.25;
+      p.sl = p.sr = 2.1;
+      p.lean = 0.3;
+      p.arx = -1.75 + Math.sin(t * 9) * 0.06;
+      p.arz = 0.15;
+      p.fr = -0.35;
+      p.alx = -0.5;
+      p.fl = -1.1;
+      p.hx = -0.2;
+      break;
+    }
+
+    case 'strum':
+      // Đứng gảy đàn ghi ta, đầu gật theo nhịp.
+      p.alx = -0.95;
+      p.alz = 0.62;
+      p.fl = -1.35;
+      p.arx = -0.42;
+      p.arz = 0.18;
+      p.fr = -1.45 + Math.sin(t * 9) * 0.22;
+      p.hx = 0.1 + Math.abs(Math.sin(t * 4.5)) * 0.08;
+      p.roll = Math.sin(t * 2.25) * 0.05;
+      p.hz = -Math.sin(t * 2.25) * 0.06;
+      break;
 
     case 'talk': {
       if (inp.seat > 0.5) seated(p, inp.seat);

@@ -3,9 +3,12 @@ import { useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { Character, type CharCtl, type Look } from '../character/Character';
 import { env } from '../core/env';
+import { SAY_S, realNow } from '../core/reactions';
 import type { Term } from '../terminal/engine';
 import { DashScreen, TermScreen } from '../terminal/Screen';
 import { Ball, Box, Cone, Cyl, RBox, canvasTex, newToon, toonMat, type V3 } from '../toon/toon';
+
+import { Tap, openTerm } from './Tap';
 
 /** Chỗ nhân vật đứng/ngồi trong một cảnh. */
 export interface SpotDef {
@@ -19,11 +22,17 @@ export interface SpotDef {
   alt?: number;
   /** Vị trí bong bóng suy nghĩ so với gốc nhân vật. */
   bubble?: V3;
+  /** Góc máy riêng cho chỗ này, thay góc máy chung của cảnh. */
+  cam?: CamDef;
+  /** Chỗ này di chuyển liên tục (đi dạo, chạy trên sân): vị trí tại thời điểm `t` giây của đồng hồ cảnh. */
+  move?: (t: number) => { p: V3; ry: number; step?: number; swing?: number | null; pace?: number };
 }
 
 export interface CamDef {
   focus: V3;
   pos: V3;
+  /** Máy nghiêng theo nhân vật nhiều hay ít (mặc định 0.4). */
+  follow?: number;
 }
 
 export const O = 0.022;
@@ -97,7 +106,8 @@ export function WindowPane({ p, r, size, curtain = '#ffd6a5' }: { p: V3; r?: V3;
   const glass = useMemo(() => new THREE.MeshBasicMaterial({ color: '#bfe6ff', toneMapped: false }), []);
   useFrame(() => {
     _sky.copy(env.skyHorizon).lerp(env.skyTop, 0.45);
-    glass.color.copy(_sky);
+    // Pháo hoa hắt sáng lên kính.
+    glass.color.copy(_sky).lerp(env.flashColor, env.flash * 0.55);
   });
   const [w, h] = size;
   return (
@@ -150,6 +160,8 @@ const codeTex = (() => {
   };
 })();
 
+const CODE_LINES = ['Đừng nhòm code người ta 👀', 'LGTM 👍', 'Chạy được trên máy tôi mà!'];
+
 interface MonitorProps {
   p: V3;
   r?: V3;
@@ -163,8 +175,8 @@ interface MonitorProps {
 export function Monitor({ p, r, size = [0.98, 0.58], term, kind = 'code', off }: MonitorProps) {
   const [w, h] = size;
   const code = useMemo(() => new THREE.MeshBasicMaterial({ map: codeTex(), toneMapped: false }), []);
-  return (
-    <group position={p} rotation={r ?? [0, 0, 0]}>
+  const screen = (
+    <>
       <Cyl a={[0.14, 0.16, 0.025]} p={[0, 0.012, 0]} c="#2c2f3a" />
       <Cyl a={[0.025, 0.025, 0.2]} p={[0, 0.11, -0.02]} c="#2c2f3a" />
       <RBox a={[w + 0.07, h + 0.07, 0.045, 0.02]} p={[0, 0.2 + h / 2, 0]} c="#22242e" o={O} />
@@ -174,6 +186,17 @@ export function Monitor({ p, r, size = [0.98, 0.58], term, kind = 'code', off }:
         <mesh position={[0, 0.2 + h / 2, 0.026]} material={code}>
           <planeGeometry args={size} />
         </mesh>
+      )}
+    </>
+  );
+  return (
+    <group position={p} rotation={r ?? [0, 0, 0]}>
+      {kind === 'code' ? (
+        <Tap lines={CODE_LINES} lift={h + 0.5}>
+          {screen}
+        </Tap>
+      ) : (
+        <Tap onTap={openTerm}>{screen}</Tap>
       )}
     </group>
   );
@@ -211,50 +234,58 @@ export function Stool({ p, c = '#e63946', h = 0.3 }: { p: V3; c?: string; h?: nu
   );
 }
 
+const PLANT_LINES = ['🍃', '💧?'];
+
 export function Plant({ p, s = 1, kind = 'bush', pot = '#d98c5f' }: { p: V3; s?: number; kind?: 'bush' | 'tall' | 'cactus' | 'monstera'; pot?: string }) {
   return (
     <group position={p} scale={s}>
-      <Cyl a={[0.2, 0.15, 0.3]} p={[0, 0.15, 0]} c={pot} o={O} />
-      <Cyl a={[0.18, 0.18, 0.02]} p={[0, 0.3, 0]} c="#5b4636" />
-      {kind === 'bush' && (
-        <>
-          <Ball a={0.24} p={[0, 0.52, 0]} c="#57b56a" o={O} />
-          <Ball a={0.17} p={[0.16, 0.66, 0.05]} c="#6fcf7f" o={O} />
-          <Ball a={0.15} p={[-0.15, 0.64, -0.04]} c="#4aa35c" o={O} />
-        </>
-      )}
-      {kind === 'tall' && (
-        <>
-          <Cyl a={[0.03, 0.04, 0.9]} p={[0, 0.75, 0]} c="#7a5a3c" />
-          <Ball a={0.3} p={[0, 1.3, 0]} s={[1, 1.15, 1]} c="#4aa35c" o={O} />
-          <Ball a={0.2} p={[0.2, 1.05, 0.1]} c="#6fcf7f" o={O} />
-          <Ball a={0.18} p={[-0.2, 1.1, -0.05]} c="#57b56a" o={O} />
-        </>
-      )}
-      {kind === 'cactus' && (
-        <>
-          <Cyl a={[0.09, 0.1, 0.5]} p={[0, 0.55, 0]} c="#5fb37a" o={O} />
-          <Ball a={0.09} p={[0, 0.8, 0]} c="#5fb37a" />
-          <Cyl a={[0.045, 0.05, 0.2]} p={[0.14, 0.6, 0]} r={[0, 0, -0.9]} c="#5fb37a" />
-          <Ball a={0.03} p={[0, 0.9, 0]} c="#ff8fab" />
-        </>
-      )}
-      {kind === 'monstera' &&
-        [0, 1.3, 2.5, 3.8, 5.0].map((a, i) => (
-          <group key={i} rotation={[0, a, 0]}>
-            <Cyl a={[0.015, 0.02, 0.5 + i * 0.07]} p={[0.1, 0.5 + i * 0.03, 0]} r={[0, 0, -0.4]} c="#4a8f52" />
-            <Ball a={0.2} p={[0.26, 0.78 + i * 0.07, 0]} s={[1, 0.18, 0.8]} r={[0, 0, 0.5]} c={i % 2 ? '#4aa35c' : '#3d9150'} o={O} />
-          </group>
-        ))}
+      <Tap sound="rustle" motion="shake" lines={PLANT_LINES} lift={kind === 'tall' ? 1.9 : 1.3}>
+        <Cyl a={[0.2, 0.15, 0.3]} p={[0, 0.15, 0]} c={pot} o={O} />
+        <Cyl a={[0.18, 0.18, 0.02]} p={[0, 0.3, 0]} c="#5b4636" />
+        {kind === 'bush' && (
+          <>
+            <Ball a={0.24} p={[0, 0.52, 0]} c="#57b56a" o={O} />
+            <Ball a={0.17} p={[0.16, 0.66, 0.05]} c="#6fcf7f" o={O} />
+            <Ball a={0.15} p={[-0.15, 0.64, -0.04]} c="#4aa35c" o={O} />
+          </>
+        )}
+        {kind === 'tall' && (
+          <>
+            <Cyl a={[0.03, 0.04, 0.9]} p={[0, 0.75, 0]} c="#7a5a3c" />
+            <Ball a={0.3} p={[0, 1.3, 0]} s={[1, 1.15, 1]} c="#4aa35c" o={O} />
+            <Ball a={0.2} p={[0.2, 1.05, 0.1]} c="#6fcf7f" o={O} />
+            <Ball a={0.18} p={[-0.2, 1.1, -0.05]} c="#57b56a" o={O} />
+          </>
+        )}
+        {kind === 'cactus' && (
+          <>
+            <Cyl a={[0.09, 0.1, 0.5]} p={[0, 0.55, 0]} c="#5fb37a" o={O} />
+            <Ball a={0.09} p={[0, 0.8, 0]} c="#5fb37a" />
+            <Cyl a={[0.045, 0.05, 0.2]} p={[0.14, 0.6, 0]} r={[0, 0, -0.9]} c="#5fb37a" />
+            <Ball a={0.03} p={[0, 0.9, 0]} c="#ff8fab" />
+          </>
+        )}
+        {kind === 'monstera' &&
+          [0, 1.3, 2.5, 3.8, 5.0].map((a, i) => (
+            <group key={i} rotation={[0, a, 0]}>
+              <Cyl a={[0.015, 0.02, 0.5 + i * 0.07]} p={[0.1, 0.5 + i * 0.03, 0]} r={[0, 0, -0.4]} c="#4a8f52" />
+              <Ball a={0.2} p={[0.26, 0.78 + i * 0.07, 0]} s={[1, 0.18, 0.8]} r={[0, 0, 0.5]} c={i % 2 ? '#4aa35c' : '#3d9150'} o={O} />
+            </group>
+          ))}
+      </Tap>
     </group>
   );
 }
 
+const MUG_LINES = ['Leng keng ☕'];
+
 export function Mug({ p, c = '#ffffff', drink = '#5a3a22' }: { p: V3; c?: string; drink?: string }) {
   return (
     <group position={p}>
-      <Cyl a={[0.055, 0.045, 0.1]} p={[0, 0.05, 0]} c={c} o={0.012} />
-      <Cyl a={[0.047, 0.047, 0.01]} p={[0, 0.1, 0]} c={drink} />
+      <Tap hit={{ a: [0.2, 0.22, 0.2], p: [0, 0.07, 0] }} sound="clink" motion="hop" lines={MUG_LINES} lift={0.35}>
+        <Cyl a={[0.055, 0.045, 0.1]} p={[0, 0.05, 0]} c={c} o={0.012} />
+        <Cyl a={[0.047, 0.047, 0.01]} p={[0, 0.1, 0]} c={drink} />
+      </Tap>
     </group>
   );
 }
@@ -293,6 +324,7 @@ export function CeilingLamp({
   strength = 8,
   shade = '#ffd166',
   off = [0, -0.3, 0],
+  hidden = false,
 }: {
   p: V3;
   power: () => number;
@@ -301,19 +333,32 @@ export function CeilingLamp({
   shade?: string;
   /** Vị trí nguồn sáng so với chao đèn (dời ra xa tường để không bị chói một mảng). */
   off?: V3;
+  /** Chỉ lấy ánh sáng, không vẽ chao đèn. */
+  hidden?: boolean;
 }) {
   const light = useRef<THREE.PointLight>(null);
+  /** Người xem bấm vào thì ngược với trạng thái đang có; đổi cảnh là trở lại bình thường. */
+  const forced = useRef<boolean | null>(null);
   const bulb = useMemo(() => newToon('#fff4d6', { e: color, ei: 0 }), [color]);
   useFrame(() => {
-    const k = power();
+    const k = forced.current === null ? power() : forced.current ? Math.max(1, power()) : 0;
     light.current!.intensity += (k * strength - light.current!.intensity) * 0.08;
     bulb.emissiveIntensity = (light.current!.intensity / strength) * 2.2;
   });
   return (
     <group position={p}>
-      <Cyl a={[0.012, 0.012, 0.5]} p={[0, 0.25, 0]} c="#2c2f3a" cast={false} />
-      <Cone a={[0.3, 0.24]} p={[0, -0.02, 0]} c={shade} o={O} cast={false} />
-      <Ball a={0.09} p={[0, -0.14, 0]} mat={bulb} cast={false} />
+      {!hidden && (
+      <Tap
+        hit={{ a: [0.75, 0.55, 0.75], p: [0, -0.02, 0] }}
+        sound="enter"
+        motion="shake"
+        onTap={() => (forced.current = !(forced.current ?? power() > 0.5))}
+      >
+        <Cyl a={[0.012, 0.012, 0.5]} p={[0, 0.25, 0]} c="#2c2f3a" cast={false} />
+        <Cone a={[0.3, 0.24]} p={[0, -0.02, 0]} c={shade} o={O} cast={false} />
+        <Ball a={0.09} p={[0, -0.14, 0]} mat={bulb} cast={false} />
+      </Tap>
+      )}
       <pointLight ref={light} position={off} color={color} intensity={0} distance={14} decay={1.6} />
     </group>
   );
@@ -396,17 +441,19 @@ export function Poster({ p, r, size, draw, frame = '#2c2f3a', glow = false, px =
 export function Laptop({ p, r, term, c = '#cfd5de' }: { p: V3; r?: V3; term?: Term; c?: string }) {
   return (
     <group position={p} rotation={r ?? [0, 0, 0]}>
-      <RBox a={[0.44, 0.022, 0.3, 0.01]} p={[0, 0.011, 0]} c={c} o={0.012} />
-      <Box a={[0.36, 0.004, 0.14]} p={[0, 0.024, -0.03]} c="#3a3d48" cast={false} />
-      <group position={[0, 0.02, -0.15]} rotation={[-0.3, 0, 0]}>
-        <RBox a={[0.44, 0.3, 0.014, 0.008]} p={[0, 0.15, 0]} c={c} o={0.012} />
-        {term ? (
-          <TermScreen term={term} size={[0.4, 0.26]} p={[0, 0.15, 0.009]} />
-        ) : (
-          <Box a={[0.4, 0.26, 0.002]} p={[0, 0.15, 0.009]} c="#9bd4ff" e="#9bd4ff" ei={0.8} cast={false} />
-        )}
-        <Ball a={0.03} p={[0, 0.15, -0.008]} s={[1, 1, 0.2]} c="#ffffff" e="#ffffff" ei={1.6} cast={false} />
-      </group>
+      <Tap onTap={openTerm}>
+        <RBox a={[0.44, 0.022, 0.3, 0.01]} p={[0, 0.011, 0]} c={c} o={0.012} />
+        <Box a={[0.36, 0.004, 0.14]} p={[0, 0.024, -0.03]} c="#3a3d48" cast={false} />
+        <group position={[0, 0.02, -0.15]} rotation={[-0.3, 0, 0]}>
+          <RBox a={[0.44, 0.3, 0.014, 0.008]} p={[0, 0.15, 0]} c={c} o={0.012} />
+          {term ? (
+            <TermScreen term={term} size={[0.4, 0.26]} p={[0, 0.15, 0.009]} />
+          ) : (
+            <Box a={[0.4, 0.26, 0.002]} p={[0, 0.15, 0.009]} c="#9bd4ff" e="#9bd4ff" ei={0.8} cast={false} />
+          )}
+          <Ball a={0.03} p={[0, 0.15, -0.008]} s={[1, 1, 0.2]} c="#ffffff" e="#ffffff" ei={1.6} cast={false} />
+        </group>
+      </Tap>
     </group>
   );
 }
@@ -444,11 +491,22 @@ export function ServerRack({ p, r, units = 7, w = 0.8 }: { p: V3; r?: V3; units?
   );
 }
 
+const HELLO = ['Chào bạn! 👋', 'Hôm nay đẹp trời nhỉ'];
+
+/** Người bấm vào thì vẫy tay và nói một câu theo vai. */
+export function Talker({ look, ctl, lines = HELLO }: { look: Look; ctl: CharCtl; lines?: readonly string[] }) {
+  return (
+    <Tap lines={lines} lift={2.05} onTap={() => (ctl.waveUntil = realNow() + SAY_S * 0.8)}>
+      <Character look={look} ctl={ctl} />
+    </Tap>
+  );
+}
+
 /** Nhân vật phụ đứng/ngồi yên một chỗ. */
-export function Npc({ look, ctl, p, ry = 0 }: { look: Look; ctl: CharCtl; p: V3; ry?: number }) {
+export function Npc({ look, ctl, p, ry = 0, lines }: { look: Look; ctl: CharCtl; p: V3; ry?: number; lines?: readonly string[] }) {
   return (
     <group position={p} rotation={[0, ry, 0]}>
-      <Character look={look} ctl={ctl} />
+      <Talker look={look} ctl={ctl} lines={lines} />
     </group>
   );
 }

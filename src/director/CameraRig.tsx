@@ -24,6 +24,9 @@ const MAX_FOV_GAIN = Math.tan(MathUtils.degToRad(MAX_FOV / 2)) / TAN_BASE;
 const KEEP = { interior: 0.38, city: 0.4, overview: 0.62 };
 const OVERVIEW_MAX = 2600;
 
+/** Đang đi ngoài đường: phố Hà Nội hoặc quốc lộ. */
+const onRoad = () => stage.scene === 'city' || stage.scene === 'road';
+
 /**
  * Toàn cảnh trên màn hình dọc: bản đồ dài theo hướng đông – tây nên xoay máy 90° (đứng ở phía tây nhìn sang đông)
  * cho chiều dài chạy dọc màn hình, nhìn dốc xuống hơn, rồi lùi vừa đủ để cả thành phố lọt khung.
@@ -55,7 +58,7 @@ function frame(aspect: number, height: number, overview: boolean): number {
     goalPos.set(MAP.x - dist * cos, dist * sin, 0);
     return TALL_FOV;
   }
-  const interior = !overview && stage.scene !== 'city';
+  const interior = !overview && !onRoad();
   const keep = overview ? KEEP.overview : interior ? KEEP.interior : KEEP.city;
   const widen = Math.max(1, (keep * REF_ASPECT) / aspect);
   const fovGain = Math.min(widen, MAX_FOV_GAIN);
@@ -121,9 +124,9 @@ export function CameraRig() {
     }
 
     const idle = clock.elapsedTime - stage.userActiveAt;
-    const hold = stage.scene === 'city' ? 5 : 14;
+    const hold = onRoad() ? 5 : 14;
     // Khi tua nhanh trên phố, nhân vật chạy quá nhanh để camera đuổi kịp một cách mượt mà: bám cứng luôn.
-    const fast = stage.scene === 'city' && !overview && useApp.getState().speed > 20;
+    const fast = onRoad() && !overview && useApp.getState().speed > 20;
     if (stage.camSnap || (fast && idle > hold)) {
       camera.position.copy(goalPos);
       c.target.copy(goalFocus);
@@ -132,7 +135,7 @@ export function CameraRig() {
     } else if (overview) {
       // Ở chế độ toàn cảnh người xem tự do điều khiển.
     } else if (idle > hold) {
-      const k = 1 - Math.exp(-Math.min(dt, 0.1) * (stage.scene === 'city' ? 3.2 : 1.8));
+      const k = 1 - Math.exp(-Math.min(dt, 0.1) * (onRoad() ? 3.2 : 1.8));
       camera.position.lerp(goalPos, k);
       c.target.lerp(goalFocus, k);
     } else {

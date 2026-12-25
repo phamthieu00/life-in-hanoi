@@ -12,6 +12,14 @@ export interface MixInput {
   cooking: boolean;
   petting: boolean;
   overview: boolean;
+  /** Đang bắn pháo hoa gần đó. */
+  fireworks?: boolean;
+  /** Giông, 0 – 1. */
+  storm?: number;
+  /** Giữa hè, 0 – 1 (mùa ve kêu). */
+  summer?: number;
+  /** Bếp lửa ngoài sân đang cháy (nồi bánh chưng). */
+  fire?: boolean;
 }
 
 /**
@@ -30,12 +38,17 @@ export interface Mix {
   office: number;
   murmur: number;
   crickets: number;
+  cicadas: number;
   sizzle: number;
   purr: number;
   horns: number;
   passes: number;
   clinks: number;
   meows: number;
+  /** Độ to của tiếng pháo hoa (0 – 1); dưới 0.5 là nghe từ trong nhà. */
+  booms: number;
+  /** Độ to của tiếng sấm (0 – 1); dưới 0.6 là nghe từ trong nhà. */
+  thunder: number;
 }
 
 export const SILENT: Mix = {
@@ -48,16 +61,27 @@ export const SILENT: Mix = {
   office: 0,
   murmur: 0,
   crickets: 0,
+  cicadas: 0,
   sizzle: 0,
   purr: 0,
   horns: 0,
   passes: 0,
   clinks: 0,
   meows: 0,
+  booms: 0,
+  thunder: 0,
 };
 
 /** Tốc độ xe (đơn vị bản đồ mỗi giây) ứng với lúc chạy nhanh nhất. */
 const TOP_SPEED = 5.5;
+/** Trên quốc lộ thì chạy nhanh hơn. */
+const TOP_SPEED_ROAD = 11;
+
+/** Ve kêu to cỡ nào ở từng cảnh: chỗ nhiều cây thì ran, trong nhà chỉ vọng vào. */
+const CICADAS: Record<string, number> = { que: 1, lake: 0.9, road: 0.6, lunch: 0.6, city: 0.45, beer: 0.4, room: 0.15, cafe: 0.15 };
+
+/** Mùa ve: rộ từ giữa tháng 5 đến giữa tháng 8. */
+export const cicadaSeason = (doy: number) => smoothstep(125, 150, doy) * (1 - smoothstep(215, 240, doy));
 
 const bell = (x: number, center: number, width: number) => Math.max(0, 1 - ((x - center) / width) ** 2);
 
@@ -95,6 +119,47 @@ export function computeMix(i: MixInput): Mix {
       }
       break;
     }
+    case 'road': {
+      outdoor = true;
+      m.traffic = 0.3 + 0.2 * density;
+      m.passes = 0.12 + 0.06 * density;
+      m.horns = 0.02;
+      m.crickets = 0.5 * night;
+      if (i.ride) {
+        m.rev = i.ride.stopped ? 0 : 0.3 + 0.7 * clamp(i.ride.speed / TOP_SPEED_ROAD);
+        m.engine = i.ride.stopped ? 0.25 : 0.8 + 0.2 * m.rev;
+      }
+      break;
+    }
+    case 'que':
+      outdoor = true;
+      m.traffic = 0.02;
+      m.room = 0.25;
+      m.murmur = 0.1;
+      m.crickets = 0.9 * night;
+      m.sizzle = i.fire ? 0.3 : 0;
+      break;
+    case 'court':
+      m.room = 0.7;
+      m.office = 0.35;
+      m.murmur = 0.25;
+      m.traffic = 0.05 * density;
+      break;
+    case 'lake':
+      outdoor = true;
+      m.traffic = 0.12;
+      m.murmur = 0.6;
+      m.crickets = 0.25 * night;
+      break;
+    case 'beer':
+      outdoor = true;
+      m.traffic = 0.35 * (0.4 + 0.6 * density);
+      m.murmur = 0.85;
+      m.horns = 0.02 + 0.03 * density;
+      m.passes = 0.03 + 0.05 * density;
+      m.clinks = 0.2;
+      m.sizzle = i.fire ? 0.12 : 0;
+      break;
     case 'lunch':
       outdoor = true;
       m.traffic = 0.5 * (0.4 + 0.6 * density);
@@ -134,6 +199,9 @@ export function computeMix(i: MixInput): Mix {
   m.rain = rain ** 0.7 * (outdoor ? 1 : 0.4);
   m.rainCutoff = outdoor ? 6500 : 1200;
   m.crickets *= 1 - rain;
+  m.cicadas = (CICADAS[i.scene] ?? 0) * clamp(i.summer ?? 0) * smoothstep(6, 8, i.hour) * (1 - smoothstep(17.5, 19, i.hour)) * (1 - rain);
+  m.thunder = (i.storm ?? 0) > 0.5 ? (outdoor ? 1 : 0.5) : 0;
+  m.booms = i.fireworks ? (outdoor ? 1 : 0.4) : 0;
 
   // Đang ngủ: gần như im lặng, chỉ còn chút hơi phòng và tiếng mưa rất xa.
   if (i.asleep) {
@@ -143,8 +211,10 @@ export function computeMix(i: MixInput): Mix {
     m.rainCutoff = 600;
     m.room *= 0.15;
     m.crickets *= hush;
+    m.cicadas *= hush;
+    m.thunder *= 0.3;
     m.office = m.murmur = m.sizzle = m.purr = m.engine = 0;
-    m.horns = m.passes = m.clinks = m.meows = 0;
+    m.horns = m.passes = m.clinks = m.meows = m.booms = 0;
   }
   return m;
 }

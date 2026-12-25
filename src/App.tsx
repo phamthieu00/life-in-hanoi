@@ -3,7 +3,9 @@ import { Suspense, useEffect } from 'react';
 import { CameraRig } from './director/CameraRig';
 import { Director } from './director/Director';
 import { TerminalOverlay } from './terminal/TerminalOverlay';
+import { Help } from './ui/Help';
 import { Hud } from './ui/Hud';
+import { useShortcuts } from './ui/shortcuts';
 import { MAX_DPR } from './ui/viewport';
 import './ui/responsive.css';
 
@@ -19,6 +21,8 @@ export function App() {
     };
   }, []);
 
+  useShortcuts();
+
   return (
     <>
       <Canvas shadows="percentage" flat dpr={[1, MAX_DPR]} camera={{ fov: 38, near: 0.5, far: 14000, position: [7, 6, 8] }}>
@@ -30,6 +34,7 @@ export function App() {
       <div id="fade" />
       <Hud />
       <TerminalOverlay />
+      <Help />
     </>
   );
 }

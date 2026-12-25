@@ -1,7 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { useApp } from '../core/clock';
 import type { V3 } from '../toon/toon';
 import type { Term } from './engine';
 import { C } from './nvim/cobalt';
@@ -152,7 +151,7 @@ interface ScreenProps {
   off?: { current: boolean };
 }
 
-/** Màn hình hiện terminal. Bấm vào để mở bản phóng to. */
+/** Màn hình hiện terminal. Monitor và Laptop bọc nó trong <Tap> để bấm vào thì mở bản phóng to. */
 export function TermScreen({ term, size, p, r, off }: ScreenProps) {
   const c = useMemo(() => makeCanvas(640, Math.round((640 * size[1]) / size[0])), [size]);
   const view = useMemo(() => new NvimView(), []);
@@ -170,14 +169,7 @@ export function TermScreen({ term, size, p, r, off }: ScreenProps) {
     c.tex.needsUpdate = true;
   });
   return (
-    <mesh
-      position={p ?? [0, 0, 0]}
-      rotation={r ?? [0, 0, 0]}
-      onClick={(e) => {
-        e.stopPropagation();
-        useApp.getState().setTermOpen(true);
-      }}
-    >
+    <mesh position={p ?? [0, 0, 0]} rotation={r ?? [0, 0, 0]}>
       <planeGeometry args={size} />
       <meshBasicMaterial map={c.tex} toneMapped={false} />
     </mesh>

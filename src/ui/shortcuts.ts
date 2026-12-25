@@ -1,0 +1,100 @@
+import { useEffect } from 'react';
+import { toggleSound } from '../audio/sound';
+import { simNow, useApp } from '../core/clock';
+import { resolve, type WeekendMode } from '../core/schedule';
+import { stage } from '../core/stage';
+
+export type Action = 'prev' | 'next' | 'now' | 'map' | 'term' | 'sound' | 'hide' | 'help' | 'close' | { speed: number };
+
+export interface KeyInput {
+  key: string;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+  isComposing?: boolean;
+}
+
+export const SPEEDS = [1, 2, 5, 10];
+
+const KEYS: Record<string, Action> = {
+  arrowleft: 'prev',
+  arrowright: 'next',
+  n: 'now',
+  m: 'map',
+  t: 'term',
+  s: 'sound',
+  h: 'hide',
+  '?': 'help',
+  escape: 'close',
+};
+
+/** Danh sách hiện trong bảng trợ giúp. */
+export const HELP: [keys: string, what: string][] = [
+  ['← →', 'Hoạt động trước / sau'],
+  ['1 – 4', `Tốc độ ${SPEEDS.map((s) => `${s}×`).join(', ')}`],
+  ['N', 'Về bây giờ'],
+  ['M', 'Bản đồ toàn cảnh'],
+  ['T', 'Terminal'],
+  ['S', 'Âm thanh'],
+  ['H', 'Ẩn / hiện giao diện'],
+  ['?', 'Bảng này'],
+];
+
+/** Phím → hành động. Có Ctrl / Cmd / Alt thì nhường cho trình duyệt. */
+export function actionFor(e: KeyInput): Action | null {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return null;
+  if (/^[1-9]$/.test(e.key)) {
+    const speed = SPEEDS[Number(e.key) - 1];
+    return speed ? { speed } : null;
+  }
+  return KEYS[e.key.toLowerCase()] ?? null;
+}
+
+/** Lúc bắt đầu của hoạt động liền trước / liền sau. Giấc ngủ bị cắt ở nửa đêm vẫn tính là một. */
+export function neighbourStart(ms: number, weekend: WeekendMode, dir: 1 | -1): number {
+  const here = resolve(ms, weekend);
+  const same = (at: number) => {
+    const { seg } = resolve(at, weekend);
+    return seg.activity === here.seg.activity && seg.scene === here.seg.scene && seg.from === here.seg.from;
+  };
+  if (dir > 0) {
+    let at = ms + here.remaining * 1000;
+    for (let i = 0; i < 3 && same(at + 1000); i++) at += resolve(at + 1000, weekend).remaining * 1000 + 1000;
+    return at + 1000;
+  }
+  let start = ms - here.elapsed * 1000;
+  for (let i = 0; i < 3 && same(start - 1000); i++) start -= 1000 + resolve(start - 1000, weekend).elapsed * 1000;
+  return start - 1000 - resolve(start - 1000, weekend).elapsed * 1000 + 1000;
+}
+
+export function run(a: Action): void {
+  const app = useApp.getState();
+  if (typeof a === 'object') app.setSpeed(a.speed);
+  else if (a === 'prev' || a === 'next') app.jumpTo(neighbourStart(simNow(), app.weekend, a === 'next' ? 1 : -1));
+  else if (a === 'now') app.goLive();
+  else if (a === 'map') app.setOverview(!app.overview);
+  else if (a === 'term') app.setTermOpen(!app.termOpen && stage.term !== null);
+  else if (a === 'sound') toggleSound();
+  else if (a === 'hide') app.setHudHidden(!app.hudHidden);
+  else if (a === 'help') app.setHelpOpen(!app.helpOpen);
+  else app.setHelpOpen(false);
+}
+
+/** Lúc cửa sổ Terminal đang mở chỉ nhận vài phím, để cảnh phía sau không nhảy lung tung. */
+const WITH_TERM = new Set<Action>(['term', 'sound']);
+
+export function useShortcuts(): void {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target;
+      if (e.defaultPrevented || (el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)))) return;
+      const action = actionFor(e);
+      if (!action || (e.repeat && action !== 'prev' && action !== 'next')) return;
+      if (useApp.getState().termOpen && !WITH_TERM.has(action)) return;
+      if (action !== 'close') e.preventDefault();
+      run(action);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+}

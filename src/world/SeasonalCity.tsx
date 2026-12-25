@@ -1,16 +1,17 @@
-import { useFrame, useThree } from '@react-three/fiber';
+import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { env } from '../core/env';
 import { hash2, mulberry32 } from '../core/rng';
-import { useFireworks, useSeason } from '../sets/Seasonal';
+import { useFireworks, useFlagText, useSeason } from '../sets/Seasonal';
 import { G, bake, canvasTex, gradientMap, makeInstanced, toonMat, vcMat, type BakePart, type Inst, type V3 } from '../toon/toon';
 import { SITES } from './City';
+import { Fireworks, glowTex } from './Fireworks';
 import { EDGES, ROAD_HALF, XS, ZS, type Edge } from './roadGraph';
 
 /**
- * Trang trí phố theo mùa. Chỉ dựng khi đang trong mùa Noel / Tết nên ngày thường không tốn gì.
+ * Trang trí phố theo mùa. Chỉ dựng khi đang trong mùa lễ nên ngày thường không tốn gì.
  * Thứ gì lặp lại dọc phố (dây đèn, cờ, đèn lồng, băng rôn) đều vẽ bằng InstancedMesh.
  */
 
@@ -88,21 +89,6 @@ function spanPoint(u: number, y0: number, sag: number, drop = 0): V3 {
   const w = SIDE - 0.2;
   return [-w + 2 * w * u, y0 - sag * 4 * u * (1 - u) - drop, 0];
 }
-
-const glowTex = (() => {
-  let tex: THREE.CanvasTexture | null = null;
-  return () => {
-    tex ??= canvasTex(64, 64, (ctx) => {
-      const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-      g.addColorStop(0, 'rgba(255,255,255,1)');
-      g.addColorStop(0.35, 'rgba(255,255,255,0.45)');
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, 0, 64, 64);
-    });
-    return tex;
-  };
-})();
 
 function starGeometry(): THREE.BufferGeometry {
   const shape = new THREE.Shape();
@@ -275,11 +261,8 @@ function drawStar(ctx: CanvasRenderingContext2D, x: number, y: number, rad: numb
   ctx.fill();
 }
 
-function buildTet(trees: Inst[]) {
-  const rng = mulberry32(20270206);
-  const R = (lo: number, hi: number) => lo + rng() * (hi - lo);
-  const group = new THREE.Group();
-
+/** Cờ đỏ sao vàng trước nhà. Trả về các vật liệu / ảnh cần giải phóng. */
+function addFlags(group: THREE.Group, R: (lo: number, hi: number) => number): { dispose: () => void }[] {
   // Cờ đỏ sao vàng cắm chếch ra từ mặt tiền nhà.
   const flags: Inst[] = [];
   for (const e of EDGES) {
@@ -309,15 +292,62 @@ function buildTet(trees: Inst[]) {
   });
   group.add(makeInstanced(pole, vcMat, flags, { cast: false }));
   group.add(makeInstanced(cloth, toonMat('#ffffff', { map: flagTex, double: true }), flags, { recv: false }));
+  return [flagTex];
+}
 
-  // Dây đèn lồng và băng rôn căng ngang phố.
+/** Chia các chỗ căng dây: một ít treo băng rôn, phần còn lại (tới ngưỡng `upTo`) treo dây trang trí. */
+function hangings(upTo: number): { strings: Inst[]; banners: Inst[] } {
   const strings: Inst[] = [];
   const banners: Inst[] = [];
   for (const c of crossings(28)) {
     const h = hash2(c.id, 77);
     if (h < 0.16) banners.push({ p: [c.x, 0, c.z], ry: c.ry });
-    else if (h < 0.62) strings.push({ p: [c.x, 0, c.z], ry: c.ry });
+    else if (h < upTo) strings.push({ p: [c.x, 0, c.z], ry: c.ry });
   }
+  return { strings, banners };
+}
+
+/** Băng rôn chữ vàng nền đỏ căng ngang phố. */
+function addBanners(group: THREE.Group, banners: Inst[], text: string) {
+  const bannerTex = canvasTex(1024, 128, (ctx, w, h) => {
+    ctx.fillStyle = '#c1121f';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#ffd60a';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.fillStyle = '#ffd60a';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    // Chữ dài thì thu nhỏ cho vừa giữa hai ngôi sao.
+    let size = 78;
+    do ctx.font = `bold ${size}px sans-serif`;
+    while (ctx.measureText(text).width > w - 230 && (size -= 4) > 30);
+    ctx.fillText(text, w / 2, h / 2 + 6);
+    drawStar(ctx, 70, h / 2, 34);
+    drawStar(ctx, w - 70, h / 2, 34);
+  });
+  const front = new THREE.PlaneGeometry(12.6, 1.6);
+  const back = front.clone().rotateY(Math.PI);
+  const bannerGeo = mergeGeometries([front, back], false)!;
+  bannerGeo.translate(0, 7.9, 0);
+  const bannerMat = new THREE.MeshToonMaterial({ map: bannerTex, gradientMap, emissive: new THREE.Color('#ffffff'), emissiveMap: bannerTex, emissiveIntensity: 0.15 });
+  group.add(makeInstanced(bannerGeo, bannerMat, banners, { recv: false }));
+  const ropes = bake([
+    stick([-(SIDE - 0.1), 9.4, 0], [-6.3, 8.6, 0], 0.04, '#23242c'),
+    stick([SIDE - 0.1, 9.4, 0], [6.3, 8.6, 0], 0.04, '#23242c'),
+  ]);
+  group.add(makeInstanced(ropes, vcMat, banners, { cast: false, recv: false }));
+  return { bannerTex, bannerMat };
+}
+
+function buildTet(trees: Inst[]) {
+  const rng = mulberry32(20270206);
+  const R = (lo: number, hi: number) => lo + rng() * (hi - lo);
+  const group = new THREE.Group();
+  const flagOwn = addFlags(group, R);
+
+  // Dây đèn lồng và băng rôn căng ngang phố.
+  const { strings, banners } = hangings(0.62);
   const Y0 = 8.4;
   const SAG = 1.2;
   const lantern: BakePart[] = [];
@@ -333,31 +363,7 @@ function buildTet(trees: Inst[]) {
   const lanternMat = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap, emissive: new THREE.Color('#ff2a1f'), emissiveIntensity: 0 });
   group.add(makeInstanced(bake(lantern), lanternMat, strings, { recv: false }));
 
-  const bannerTex = canvasTex(1024, 128, (ctx, w, h) => {
-    ctx.fillStyle = '#c1121f';
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#ffd60a';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(8, 8, w - 16, h - 16);
-    ctx.fillStyle = '#ffd60a';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'bold 78px sans-serif';
-    ctx.fillText(NEW_YEAR, w / 2, h / 2 + 6);
-    drawStar(ctx, 70, h / 2, 34);
-    drawStar(ctx, w - 70, h / 2, 34);
-  });
-  const front = new THREE.PlaneGeometry(12.6, 1.6);
-  const back = front.clone().rotateY(Math.PI);
-  const bannerGeo = mergeGeometries([front, back], false)!;
-  bannerGeo.translate(0, 7.9, 0);
-  const bannerMat = new THREE.MeshToonMaterial({ map: bannerTex, gradientMap, emissive: new THREE.Color('#ffffff'), emissiveMap: bannerTex, emissiveIntensity: 0.15 });
-  group.add(makeInstanced(bannerGeo, bannerMat, banners, { recv: false }));
-  const ropes = bake([
-    stick([-(SIDE - 0.1), 9.4, 0], [-6.3, 8.6, 0], 0.04, '#23242c'),
-    stick([SIDE - 0.1, 9.4, 0], [6.3, 8.6, 0], 0.04, '#23242c'),
-  ]);
-  group.add(makeInstanced(ropes, vcMat, banners, { cast: false, recv: false }));
+  const { bannerTex, bannerMat } = addBanners(group, banners, NEW_YEAR);
 
   // Đèn vàng đỏ quấn thân cây ven đường.
   const trunks = trunkLights(trees, ['#ffd23f', '#ff5964', '#ffb347', '#ffd23f', '#ff5964']);
@@ -391,7 +397,7 @@ function buildTet(trees: Inst[]) {
     peach.push({ g: G.box(0.14, 0.9, 0.14), c: '#f2c14e', p: [top[0], top[1] - 6, top[2]] });
   }
   const peachGeo = bake(peach);
-  return { group, lanternMat, bannerMat, trunkA, trunkB, peachGeo, own: [peachGeo, lanternMat, bannerMat, trunkA, trunkB, flagTex, bannerTex] };
+  return { group, lanternMat, bannerMat, trunkA, trunkB, peachGeo, own: [peachGeo, lanternMat, bannerMat, trunkA, trunkB, ...flagOwn, bannerTex] };
 }
 
 function TetCity({ visible, trees }: { visible: boolean; trees: Inst[] }) {
@@ -418,145 +424,142 @@ function TetCity({ visible, trees }: { visible: boolean; trees: Inst[] }) {
   );
 }
 
-// ───────────────────────────── Pháo hoa giao thừa ─────────────────────────────
+// ───────────────────────────── Cờ hoa ngày lễ ─────────────────────────────
 
-const SHELLS = 8;
-const SPARKS = 120;
-const RISE = 0.9;
-const FIRE_COLORS = ['#ff5964', '#ffd23f', '#7cff9b', '#6cc5ff', '#ff8fe0', '#ffffff', '#ffa94d'];
+function buildFlagCity(text: string) {
+  const rng = mulberry32(19450902);
+  const group = new THREE.Group();
+  const own = addFlags(group, (lo, hi) => lo + rng() * (hi - lo));
+  const { strings, banners } = hangings(0.5);
+  const { bannerTex, bannerMat } = addBanners(group, banners, text);
+  // Dây cờ đuôi nheo đỏ vàng.
+  const Y0 = 8.4;
+  const SAG = 1.1;
+  const parts: BakePart[] = [];
+  for (let k = 0; k < 8; k++) parts.push(stick(spanPoint(k / 8, Y0, SAG), spanPoint((k + 1) / 8, Y0, SAG), 0.045, '#23242c'));
+  const tri = new THREE.CylinderGeometry(1, 1, 0.08, 3).rotateX(Math.PI / 2).rotateZ(Math.PI);
+  for (let i = 0; i < 15; i++) parts.push({ g: tri, c: i % 2 ? '#ffd23f' : '#da251d', p: spanPoint((i + 0.5) / 15, Y0, SAG, 0.42), s: 0.5 });
+  group.add(makeInstanced(bake(parts), vcMat, strings, { recv: false }));
 
-/**
- * Vài chùm pháo hoa nổ so le trên Hồ Gươm. Mỗi quả: vệt bay lên rồi bung thành cầu tia sáng, rơi dần và tắt.
- * Mỗi tia vẽ bằng hai hạt (đầu và đuôi) cho có vệt; thêm một quầng sáng ở tâm lúc vừa nổ.
- */
-function Fireworks() {
-  const dpr = useThree((s) => s.viewport.dpr);
-  const sim = useMemo(() => {
-    const rng = mulberry32(2027);
-    const dirs = new Float32Array(SPARKS * 3);
-    for (let i = 0; i < SPARKS; i++) {
-      const y = rng() * 2 - 1;
-      const a = rng() * Math.PI * 2;
-      const r = Math.sqrt(1 - y * y);
-      // Phần lớn tia nằm trên mặt cầu, một ít nằm bên trong cho chùm pháo đỡ rỗng.
-      const k = i % 4 === 0 ? 0.45 + rng() * 0.3 : 0.9 + rng() * 0.1;
-      dirs[i * 3] = Math.cos(a) * r * k;
-      dirs[i * 3 + 1] = y * k;
-      dirs[i * 3 + 2] = Math.sin(a) * r * k;
-    }
-    const n = SHELLS * SPARKS * 2;
-    const pos = new Float32Array(n * 3);
-    const col = new Float32Array(n * 3);
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    const colors = FIRE_COLORS.map((c) => new THREE.Color(c));
-    const mat = new THREE.PointsMaterial({
-      size: 8,
-      sizeAttenuation: false,
-      map: glowTex(),
-      vertexColors: true,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: false,
-      toneMapped: false,
-    });
-    const flashes = new THREE.Group();
-    for (let s = 0; s < SHELLS; s++) {
-      const flash = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: glowTex(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false }),
-      );
-      flashes.add(flash);
-    }
-    return { dirs, pos, col, geo, colors, mat, flashes };
-  }, []);
-  useEffect(
-    () => () => {
-      sim.geo.dispose();
-      sim.mat.dispose();
-      for (const f of sim.flashes.children) (f as THREE.Sprite).material.dispose();
-    },
-    [sim],
-  );
+  // Cột cờ lớn trên đảo giữa Hồ Gươm.
+  const isle = bake([
+    { g: G.cyl(13, 14, 1.2, 24), c: '#e7dcc3', p: [0, 0.6, 0] },
+    { g: G.cyl(5, 6, 2.2, 8), c: '#d9c7a0', p: [0, 2.3, 0] },
+    { g: G.cyl(3.4, 4.2, 2, 8), c: '#cdb98e', p: [0, 4.3, 0] },
+    { g: G.cyl(0.28, 0.4, 28, 8), c: '#e6e9ee', p: [0, 19, 0] },
+    { g: G.ball(0.7, 10, 8), c: '#ffd23f', p: [0, 33.4, 0] },
+    ...Array.from({ length: 14 }, (_, i): BakePart => ({ g: G.ball(1.3, 8, 6), c: i % 2 ? '#ffd23f' : '#e5383b', p: [Math.cos((i / 14) * Math.PI * 2) * 9.5, 1.7, Math.sin((i / 14) * Math.PI * 2) * 9.5], s: [1, 0.8, 1] })),
+  ]);
+  const cloth = bake([
+    { g: G.box(13.5, 9, 0.18), c: '#da251d', p: [6.9, 0, 0] },
+    { g: starGeometry(), c: '#ffde00', p: [6.9, 0, 0], s: [2.5, 2.5, 0.9] },
+  ]);
+  return { group, bannerMat, isle, cloth, own: [...own, isle, cloth, bannerMat, bannerTex] };
+}
+
+function FlagCity({ visible, text }: { visible: boolean; text: string }) {
+  const built = useMemo(() => buildFlagCity(text), [text]);
+  const cloth = useRef<THREE.Mesh>(null);
+  useDispose(built.group, built.own);
   useFrame((state) => {
-    sim.mat.size = 8 * dpr;
-    const t = state.clock.elapsedTime;
-    const { dirs, pos, col, colors } = sim;
-    for (let s = 0; s < SHELLS; s++) {
-      const period = 3.0 + s * 0.19;
-      const local = t / period + s * 0.37;
-      const cycle = Math.floor(local);
-      const u = (local - cycle) * period;
-      const cx = HG.x + (hash2(cycle, s * 7 + 1) - 0.5) * 200;
-      const cz = HG.z + (hash2(cycle, s * 7 + 2) - 0.5) * 280;
-      const top = 72 + hash2(cycle, s * 7 + 3) * 50;
-      const size = 44 + hash2(cycle, s * 7 + 4) * 22;
-      const color = colors[Math.floor(hash2(cycle, s * 7 + 5) * colors.length)];
-      const second = colors[Math.floor(hash2(cycle, s * 7 + 6) * colors.length)];
-      const flash = sim.flashes.children[s] as THREE.Sprite;
-      const a = u - RISE;
-      const life = period - RISE;
-      const fade = a < 0 ? 0 : Math.max(0, 1 - a / life);
-      flash.position.set(cx, top, cz);
-      flash.scale.setScalar(size * (1.4 + Math.min(1, Math.max(0, a) * 3) * 1.4));
-      flash.material.color.copy(color);
-      flash.material.opacity = a < 0 ? 0 : fade * fade * fade * 0.3;
-      for (let i = 0; i < SPARKS; i++) {
-        const o = (s * SPARKS + i) * 6;
-        if (a < 0) {
-          // Vệt bay lên: vài hạt đầu xếp thành đuôi, số còn lại tắt.
-          const f = u / RISE;
-          const y = top * (1 - (1 - f) * (1 - f));
-          const tail = i < 5 ? 1 - i / 5 : 0;
-          for (let h = 0; h < 2; h++) {
-            const q = o + h * 3;
-            pos[q] = cx;
-            pos[q + 1] = Math.max(0, y - (i * 2 + h) * 2.4);
-            pos[q + 2] = cz;
-            col[q] = tail;
-            col[q + 1] = tail * 0.85;
-            col[q + 2] = tail * 0.55;
-          }
-          continue;
-        }
-        const c = i % 4 === 0 ? second : color;
-        const twinkle = 0.75 + 0.25 * Math.sin(t * 24 + i * 1.7);
-        for (let h = 0; h < 2; h++) {
-          // Hạt thứ hai là vị trí của tia cách đây một chút, mờ hơn, tạo thành vệt.
-          const ah = Math.max(0, a - h * 0.09);
-          const reach = size * (1 - Math.exp(-ah * 2.6));
-          const b = fade * fade * twinkle * (h ? 0.5 : 1);
-          const q = o + h * 3;
-          pos[q] = cx + dirs[i * 3] * reach;
-          pos[q + 1] = top + dirs[i * 3 + 1] * reach - 8 * ah * ah;
-          pos[q + 2] = cz + dirs[i * 3 + 2] * reach;
-          col[q] = c.r * b;
-          col[q + 1] = c.g * b;
-          col[q + 2] = c.b * b;
-        }
-      }
-    }
-    sim.geo.attributes.position.needsUpdate = true;
-    sim.geo.attributes.color.needsUpdate = true;
+    if (!visible) return;
+    built.bannerMat.emissiveIntensity = 0.12 + env.night * 0.3;
+    cloth.current!.rotation.y = 0.5 + Math.sin(state.clock.elapsedTime * 0.9) * 0.14;
   });
   return (
     <group>
-      <points geometry={sim.geo} material={sim.mat} frustumCulled={false} renderOrder={5} dispose={null} />
-      <primitive object={sim.flashes} />
+      <primitive object={built.group} />
+      <group position={ISLE} scale={ISLE_SCALE}>
+        <mesh geometry={built.isle} material={vcMat} castShadow receiveShadow dispose={null} />
+        <mesh ref={cloth} geometry={built.cloth} material={vcMat} position={[0, 28, 0]} castShadow dispose={null} />
+      </group>
     </group>
   );
 }
 
-/** Đặt trong `City`: tự hiện đồ trang trí phố theo mùa và pháo hoa lúc giao thừa. */
+// ───────────────────────────── Trung Thu ─────────────────────────────
+
+function buildMoonCity(trees: Inst[]) {
+  const group = new THREE.Group();
+  const { strings, banners } = hangings(0.62);
+  const Y0 = 8.4;
+  const SAG = 1.2;
+  const cord: BakePart[] = [];
+  const glow: BakePart[] = [];
+  for (let k = 0; k < 8; k++) cord.push(stick(spanPoint(k / 8, Y0, SAG), spanPoint((k + 1) / 8, Y0, SAG), 0.045, '#23242c'));
+  const star = starGeometry();
+  const PAPER = ['#ff4d4d', '#ffd23f', '#ff4d4d', '#4ddb7a', '#ff4d4d'];
+  [0.14, 0.32, 0.5, 0.68, 0.86].forEach((u, i) => {
+    const [x, y] = spanPoint(u, Y0, SAG);
+    cord.push({ g: G.box(0.05, 0.5, 0.05), c: '#23242c', p: [x, y - 0.25, 0] });
+    cord.push({ g: new THREE.TorusGeometry(0.82, 0.045, 5, 24), c: '#e8c07a', p: [x, y - 1.28, 0] });
+    glow.push({ g: star, c: PAPER[i], p: [x, y - 1.28, 0], s: 0.74 });
+  });
+  group.add(makeInstanced(bake(cord), vcMat, [...strings, ...banners], { recv: false }));
+  const paper = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  group.add(makeInstanced(bake(glow), paper, [...strings, ...banners], { recv: false }));
+  const trunks = trunkLights(trees, ['#ffd23f', '#ff5964', '#5ce08a', '#ffb347']);
+  const trunkA = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const trunkB = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  group.add(makeInstanced(trunks.a, trunkA, trunks.spots, { cast: false, recv: false }));
+  group.add(makeInstanced(trunks.b, trunkB, trunks.spots, { cast: false, recv: false }));
+
+  // Đèn ông sao khổng lồ trên đảo giữa Hồ Gươm.
+  const base = bake([
+    { g: G.cyl(13, 14, 1.2, 24), c: '#e7dcc3', p: [0, 0.6, 0] },
+    { g: G.cyl(4.4, 5.4, 2.4, 12), c: '#c1121f', p: [0, 2.4, 0] },
+    { g: G.cyl(4.6, 4.6, 0.4, 12), c: '#ffd166', p: [0, 3.7, 0] },
+    { g: G.cyl(0.5, 0.6, 8, 8), c: '#e8c07a', p: [0, 7.4, 0] },
+    { g: new THREE.TorusGeometry(12.6, 0.42, 6, 48), c: '#e8c07a', p: [0, 22, 0] },
+    ...Array.from({ length: 12 }, (_, i): BakePart => ({ g: G.cyl(1.5, 1.6, 1.2, 12), c: i % 2 ? '#c9803f' : '#fdf3df', p: [Math.cos((i / 12) * Math.PI * 2) * 9.6, 1.8, Math.sin((i / 12) * Math.PI * 2) * 9.6] })),
+  ]);
+  const bigPaper = new THREE.MeshBasicMaterial({ color: '#ff4d4d', toneMapped: false });
+  return { group, paper, trunkA, trunkB, base, star, bigPaper, own: [base, star, paper, trunkA, trunkB, bigPaper] };
+}
+
+function MoonCity({ visible, trees }: { visible: boolean; trees: Inst[] }) {
+  const built = useMemo(() => buildMoonCity(trees), [trees]);
+  const halo = useRef<THREE.SpriteMaterial>(null);
+  useDispose(built.group, built.own);
+  useFrame((state) => {
+    if (!visible) return;
+    const t = state.clock.elapsedTime;
+    const n = env.night;
+    built.paper.color.setScalar(0.82 + n * 0.18 + Math.sin(t * 4.3) * Math.sin(t * 1.9) * 0.05 * n);
+    built.bigPaper.color.set('#e8403c').lerp(_c.set('#ff6a4d'), n * (0.7 + Math.sin(t * 2.2) * 0.3));
+    const flip = Math.floor(t / 0.9) % 2 === 0;
+    built.trunkA.color.setScalar(flip ? 0.9 + n * 0.1 : 0.8 - n * 0.4);
+    built.trunkB.color.setScalar(flip ? 0.8 - n * 0.4 : 0.9 + n * 0.1);
+    halo.current!.opacity = n * 0.5;
+  });
+  return (
+    <group>
+      <primitive object={built.group} />
+      <group position={ISLE} scale={ISLE_SCALE}>
+        <group rotation={[0, 0.5, 0]}>
+          <mesh geometry={built.base} material={vcMat} castShadow receiveShadow dispose={null} />
+          <mesh geometry={built.star} material={built.bigPaper} position={[0, 22, 0]} scale={[11.6, 11.6, 5]} castShadow dispose={null} />
+        </group>
+        <sprite position={[0, 22, 0]} scale={52}>
+          <spriteMaterial ref={halo} map={glowTex()} color="#ff9a6a" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} />
+        </sprite>
+      </group>
+    </group>
+  );
+}
+
+/** Đặt trong `City`: tự hiện đồ trang trí phố theo mùa và pháo hoa trên Hồ Gươm. */
 export function SeasonalCity({ visible, trees }: { visible: boolean; trees: Inst[] }) {
   const season = useSeason();
   const fireworks = useFireworks();
+  const text = useFlagText();
   return (
     <>
       {season === 'noel' && <NoelCity visible={visible} trees={trees} />}
       {season === 'tet' && <TetCity visible={visible} trees={trees} />}
-      {fireworks && visible && <Fireworks />}
+      {season === 'cohoa' && <FlagCity key={text} visible={visible} text={text} />}
+      {season === 'trungthu' && <MoonCity visible={visible} trees={trees} />}
+      {fireworks && visible && <Fireworks p={[HG.x, 0, HG.z]} />}
     </>
   );
 }

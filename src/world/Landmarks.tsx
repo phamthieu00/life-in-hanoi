@@ -24,11 +24,11 @@ function Label({ p, text }: { p: V3; text: string }) {
   );
 }
 
-/** Tháp Rùa giữa Hồ Gươm. */
-function ThapRua() {
+/** Tháp Rùa giữa Hồ Gươm. `p`, `s`: đặt lại ở cảnh khác, thu nhỏ cho hợp tầm nhìn. */
+export function ThapRua({ p = [HG.x, 0, HG.z + 34], s = 1 }: { p?: V3; s?: number }) {
   const stone = '#cdbb9c';
   return (
-    <group position={[HG.x, 0, HG.z + 34]}>
+    <group position={p} scale={s}>
       <Cyl a={[11, 12, 0.8]} p={[0, 0.4, 0]} c="#8fbf6a" seg={20} />
       <Box a={[9, 4.6, 6.4]} p={[0, 3.1, 0]} c={stone} />
       {[-2.9, 0, 2.9].map((x) => (
@@ -49,7 +49,7 @@ function ThapRua() {
 }
 
 /** Cầu Thê Húc đỏ dẫn ra đền Ngọc Sơn. */
-function TheHuc() {
+export function TheHuc({ p = [HG.x - 4, 0, HG.z - 66], s = 1 }: { p?: V3; s?: number }) {
   const arc = useMemo(() => {
     const parts: BakePart[] = [];
     const L = 30;
@@ -71,12 +71,10 @@ function TheHuc() {
     }
     return bake(parts);
   }, []);
-  const ix = HG.x - 4;
-  const iz = HG.z - 66;
   return (
-    <group>
-      <mesh geometry={arc} material={vcMat} position={[ix + 9, 0, iz]} castShadow />
-      <group position={[ix, 0, iz]}>
+    <group position={p} scale={s}>
+      <mesh geometry={arc} material={vcMat} position={[9, 0, 0]} castShadow />
+      <group>
         <Cyl a={[13, 14, 0.8]} p={[0, 0.4, 0]} c="#8fbf6a" seg={20} />
         <Box a={[9, 3.6, 7]} p={[-1, 2.6, 0]} c="#f1e3c6" />
         <Cone a={[7.6, 2.6]} p={[-1, 5.7, 0]} r={[0, Math.PI / 4, 0]} c="#b5533c" seg={4} />
@@ -230,11 +228,13 @@ function HoTay() {
   );
 }
 
+const SEASON_ICON = { noel: '🎄', tet: '🌸', trungthu: '🏮', cohoa: '🚩' };
+
 /** Nhãn Hồ Gươm đổi theo mùa: giữa hồ có cây thông Noel / cây đào Tết, giao thừa thì bắn pháo hoa. */
 function HoGuomLabel() {
   const season = useSeason();
   const fireworks = useFireworks();
-  const text = fireworks ? '🎆 Hồ Gươm · Chúc mừng năm mới!' : season === 'noel' ? '🎄 Hồ Gươm' : season === 'tet' ? '🌸 Hồ Gươm' : 'Hồ Gươm';
+  const text = fireworks ? `🎆 Hồ Gươm · ${fireworks.greeting}` : season ? `${SEASON_ICON[season]} Hồ Gươm` : 'Hồ Gươm';
   return <Label p={[HG.x, 26, HG.z]} text={text} />;
 }
 

@@ -14,11 +14,13 @@ import {
   type Dish,
   type GymFocus,
 } from '../config/routine';
+import { BADMINTON_CHANCE, BEER_CHANCE, HOTPOT_MONTHS, LAKE_CHANCE } from '../config/schedule';
 import { holidayName } from './holidays';
 import { hash2, mulberry32, pick } from './rng';
+import { nightShow } from './season';
 
 /** Mỗi quyết định dùng một "muối" riêng để không dính vào nhau. */
-const SALT = { lunchOut: 101, morningCook: 103, out: 107, outKind: 109, overtime: 113, evening: 127, bed: 131, street: 137, chores: 139, dish: 149 };
+const SALT = { lunchOut: 101, morningCook: 103, out: 107, outKind: 109, overtime: 113, evening: 127, bed: 131, street: 137, chores: 139, dish: 149, court: 151, night: 157 };
 
 export type Evening = 'code' | 'read' | 'both';
 export type Chore = keyof typeof MORNING_CHANCES | 'pack';
@@ -86,8 +88,22 @@ export function rotate<T>(items: readonly T[], turn: number, salt: number): T {
   return mixed[at - group * size];
 }
 
+/** Tháng này đi ăn lẩu hay uống bia hơi. */
+export const isHotpot = (month: number): boolean => HOTPOT_MONTHS.includes(month);
+
+/** Tối nay ra ngoài đâu (chế độ tự động). Tối có pháo hoa thì ra Hồ Gươm xem, kể cả ngày đi làm. */
+export function nightOf(day: number): 'lake' | 'beer' | null {
+  if (nightShow(day)) return 'lake';
+  if (isWorkday(day)) return null;
+  const h = hash2(day, SALT.night);
+  return h < LAKE_CHANCE ? 'lake' : h < LAKE_CHANCE + BEER_CHANCE ? 'beer' : null;
+}
+
+/** Sáng nay đi đánh cầu lông (chế độ tự động): chỉ Chủ nhật. */
+export const badmintonOn = (day: number): boolean => dowOf(day) === 0 && hash2(day, SALT.court) < BADMINTON_CHANCE;
+
 const eveningOutOf = (day: number): Routine['eveningOut'] =>
-  isWorkday(day) && sometimes(day, SALT.out, EVENING_OUT_CHANCE) ? (hash2(day, SALT.outKind) < 0.5 ? 'cafe' : 'dinner') : null;
+  isWorkday(day) && !nightShow(day) && sometimes(day, SALT.out, EVENING_OUT_CHANCE) ? (hash2(day, SALT.outKind) < 0.5 ? 'cafe' : 'dinner') : null;
 
 // Hai lượt mỗi ngày (trưa, tối) trên cùng một vòng xoay nên trưa và tối không trùng món.
 const dayMealOf = (day: number) => {
@@ -104,7 +120,7 @@ export function routineOf(day: number): Routine {
   const morningCook = work && sometimes(day, SALT.morningCook, MORNING_COOK_CHANCE);
   const e = hash2(day, SALT.evening);
   // Cơm hộp: món vừa nấu sáng nay, không thì đồ ăn tối qua. Tối qua ăn mì hoặc ăn ngoài thì rang cơm.
-  const source = morningCook ? dayMealOf(day) : eveningOutOf(day - 1) === 'dinner' ? null : dinnerOf(day - 1);
+  const source = morningCook ? dayMealOf(day) : eveningOutOf(day - 1) === 'dinner' || nightOf(day - 1) === 'beer' ? null : dinnerOf(day - 1);
   return {
     gym: GYM_SPLIT[dowOf(day)] ?? 'cardio',
     // Đã dậy nấu cơm thì mang đi, không ăn ngoài.
@@ -112,7 +128,7 @@ export function routineOf(day: number): Routine {
     bento: source && !source.bowl ? source.name : QUICK_RICE.name,
     morningCook,
     eveningOut,
-    overtime: work && !eveningOut && sometimes(day, SALT.overtime, OVERTIME_CHANCE),
+    overtime: work && !eveningOut && !nightShow(day) && sometimes(day, SALT.overtime, OVERTIME_CHANCE),
     evening: e < EVENING_CODE_ONLY_CHANCE ? 'code' : e < EVENING_CODE_ONLY_CHANCE + EVENING_READ_ONLY_CHANCE ? 'read' : 'both',
     bedRead: hash2(day, SALT.bed) < BED_READ_CHANCE,
     dayMeal: dayMealOf(day),

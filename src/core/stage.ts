@@ -2,6 +2,8 @@ import { Vector3 } from 'three';
 import type { Scene, Spot } from '../config/schedule';
 import type { Term } from '../terminal/engine';
 
+export type QueMode = '' | 'wrap' | 'boil' | 'feast' | 'greet' | 'tea' | 'watch' | 'sleep';
+
 /**
  * Trạng thái sân khấu dùng chung giữa Director, camera, các cảnh và giao diện.
  * Là đối tượng thường (không phải React state) vì thay đổi mỗi khung hình.
@@ -27,7 +29,14 @@ export const stage = {
     packing: false,
     bento: false,
     friend: false,
+    /** Ở quê đang làm gì: quyết định đạo cụ và chỗ ngồi của cả nhà. */
+    que: '' as QueMode,
+    /** Trận cầu lông đang diễn ra; cả bàn đang nâng cốc. */
+    rally: false,
+    toast: false,
   },
+  /** Quốc lộ về quê: quãng đường đã đi, tổng quãng đường, chỗ quán nước, chiều đi và đồ buộc sau xe. Null khi không ở trên quốc lộ. */
+  road: null as null | { s: number; length: number; rest: number; toQue: boolean; load: 'bag' | 'tet' | 'gifts' },
   /** Điểm camera nhìn vào và vị trí camera mong muốn. */
   focus: new Vector3(0, 1, 0),
   camPos: new Vector3(7, 5, 8),
@@ -46,6 +55,8 @@ export const stage = {
     total: number;
     speed: number;
     stopped: boolean;
-    reason: 'light' | 'jam' | '';
+    /** Tốc độ hiển thị, đã đổi sang km/h cho giống thật. */
+    kmh: number;
+    reason: 'light' | 'jam' | 'rest' | '';
   },
 };

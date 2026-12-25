@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GYM_SPLIT, HOME_DISHES } from '../config/routine';
-import { dowOf, isWorkday, morningChores, rotate, routineOf, sometimes } from './routine';
+import { dowOf, isWorkday, morningChores, nightOf, rotate, routineOf, sometimes } from './routine';
 
 const FIRST = Date.UTC(2026, 11, 21) / 86400_000; // thứ Hai
 const DAYS = Array.from({ length: 2000 }, (_, i) => FIRST + i);
@@ -36,7 +36,7 @@ describe('lựa chọn theo ngày', () => {
       if (today.morningCook) {
         expect(today.bento).toBe(today.dayMeal.name);
         expect(today.lunchOut).toBe(false);
-      } else if (last.eveningOut === 'dinner' || last.dinner.bowl) expect(today.bento).toBe('cơm rang trứng');
+      } else if (last.eveningOut === 'dinner' || nightOf(day - 1) === 'beer' || last.dinner.bowl) expect(today.bento).toBe('cơm rang trứng');
       else expect(today.bento).toBe(last.dinner.name);
     }
   });

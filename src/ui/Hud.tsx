@@ -9,6 +9,7 @@ import { stage } from '../core/stage';
 import { DAY_S, fmtClock, fmtDate, fmtDuration, startOfHanoiDay } from '../core/time';
 import { terms } from '../terminal/engine';
 import { PLACES } from '../world/roadGraph';
+import { SPEEDS } from './shortcuts';
 import { hudInsets } from './viewport';
 
 const placeName = (key: string) => PLACES[key]?.name ?? key;
@@ -18,6 +19,10 @@ const SPOT_LABEL: Record<Spot, () => string> = {
   office: () => `Văn phòng · ${placeName(ME.office)}`,
   cafe: () => `Quán cà phê · ${placeName(ME.cafe)}`,
   gym: () => `Phòng gym · ${placeName(ME.gym)}`,
+  que: () => `Ở quê · ${ME.que}`,
+  court: () => `Nhà thi đấu · ${placeName(ME.court)}`,
+  lake: () => 'Phố đi bộ · Hồ Gươm',
+  beer: () => `Quán bia · ${placeName(ME.beer)}`,
 };
 
 function whereLabel(r: Resolved): string {
@@ -26,24 +31,30 @@ function whereLabel(r: Resolved): string {
   if (scene === 'office') return SPOT_LABEL.office();
   if (scene === 'cafe') return SPOT_LABEL.cafe();
   if (scene === 'gym') return SPOT_LABEL.gym();
+  if (scene === 'que' || scene === 'court' || scene === 'lake' || scene === 'beer') return SPOT_LABEL[scene]();
+  if (scene === 'road') return `Quốc lộ 1A · Hà Nội – ${ME.que}`;
   if (scene === 'lunch') return `Quán ăn vỉa hè · ${placeName(ME.office)}`;
   return 'Trên đường phố Hà Nội';
 }
 
 function weatherIcon(): string {
+  if (env.storm > 0.5) return '⛈️';
   if (env.rain > 0.15) return '🌧️';
+  if (env.fog > 0.3) return '🌫️';
   if (env.night > 0.6) return '🌙';
   if (env.alt < 0.18) return '🌇';
-  return '☀️';
+  return env.heat > 0.3 ? '🥵' : '☀️';
 }
 
-const SPEEDS = [1, 2, 5, 10];
-/** Bản đồ cách điệu được thu nhỏ khoảng 1:3 so với thực tế, nên tốc độ hiển thị nhân lên cho giống thật. */
-const MAP_SCALE = 3;
+const RIDE_NOTE: Record<string, string> = { light: '🚦 Đèn đỏ', jam: '🚗 Tắc đường', rest: '🥤 Nghỉ chân' };
 const WEEKEND_OPTIONS: [WeekendMode, string][] = [
   ['auto', 'Tự động'],
   ['home', 'Ở nhà'],
   ['cafe', 'Cà phê'],
+  ['badminton', 'Cầu lông'],
+  ['lake', 'Hồ Gươm'],
+  ['beer', 'Bia hơi'],
+  ['que', 'Về quê'],
 ];
 
 function Timeline({ r }: { r: Resolved }) {
@@ -88,7 +99,8 @@ export function Hud() {
   const speed = useApp((s) => s.speed);
   const weekend = useApp((s) => s.weekend);
   const overview = useApp((s) => s.overview);
-  const { setSpeed, goLive, setWeekend, setOverview, setTermOpen } = useApp.getState();
+  const hidden = useApp((s) => s.hudHidden);
+  const { setSpeed, goLive, setWeekend, setOverview, setTermOpen, setHelpOpen } = useApp.getState();
   /** Màn hình nhỏ: bảng tốc độ / ngày nghỉ / thống kê gập lại sau nút ⚙️. */
   const [panel, setPanel] = useState(false);
   const root = useRef<HTMLDivElement>(null);
@@ -136,7 +148,7 @@ export function Hud() {
   const commands = terms.office.stats.commands + terms.home.stats.commands + terms.cafe.stats.commands;
 
   return (
-    <div className="hud" ref={root}>
+    <div className={`hud ${hidden ? 'hud-hidden' : ''}`} ref={root}>
       <div className="card clock-card">
         <div className="clock-time">
           {fmtClock(r.time.secOfDay)}
@@ -185,6 +197,10 @@ export function Hud() {
           <span className="btn-label"> Terminal</span>
         </button>
         <SoundToggle />
+        {/* Chỉ hiện ở nơi có bàn phím (xem .btn-help). */}
+        <button className="btn btn-icon btn-help" onClick={() => setHelpOpen(true)} title="Phím tắt (?)" aria-label="Phím tắt">
+          <b>?</b>
+        </button>
       </div>
 
       <div className="bottom">
@@ -206,7 +222,7 @@ export function Hud() {
                       {ride.mode === 'walk' ? '🚶' : '🛵'}
                     </span>
                   </div>
-                  <span className="ride-note">{ride.reason === 'light' ? '🚦 Đèn đỏ' : ride.reason === 'jam' ? '🚗 Tắc đường' : `${Math.round(ride.speed * 3.6 * (ride.mode === 'walk' ? 1 : MAP_SCALE))} km/h`}</span>
+                  <span className="ride-note">{RIDE_NOTE[ride.reason] ?? `${Math.round(ride.kmh)} km/h`}</span>
                 </div>
               )}
               <div className="status-next">

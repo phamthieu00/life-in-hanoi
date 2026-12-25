@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import { ConeGeometry, type Group, type Mesh } from 'three';
+import { ConeGeometry, Vector3, type Group, type Mesh } from 'three';
+import { realNow } from '../core/reactions';
 import { Ball, Box, Cap, Cone, Cyl, Dome, RBox, Torus, toonMat } from '../toon/toon';
-import { blankPose, computePose, type Pose, type PoseName } from './poses';
+import { blankPose, canWave, computePose, wave, type Pose, type PoseName } from './poses';
 
 /** Áo mưa cánh dơi: hình nón hở đáy trùm qua vai. */
 const RAIN_GEO = new ConeGeometry(0.66, 0.92, 18, 1, true);
@@ -28,7 +29,11 @@ export type PropName =
   | 'can'
   | 'ladle'
   | 'dumbbell'
-  | 'book';
+  | 'book'
+  | 'lixi'
+  | 'racket'
+  | 'beer'
+  | 'icecream';
 
 /** Điều khiển nhân vật. Đối tượng thường, sửa trực tiếp mỗi khung hình. */
 export interface CharCtl {
@@ -47,7 +52,14 @@ export interface CharCtl {
   phase: number;
   /** Pha bước chân khi đi bộ (xem PoseInput.step). */
   step?: number | null;
+  /** Cú vung vợt và tốc độ chạy trên sân (xem PoseInput). */
+  swing?: number | null;
+  pace?: number;
+  /** Vẫy tay chào người xem tới lúc này (giây thật, xem realNow). */
+  waveUntil?: number;
 }
+
+const eyeline = new Vector3();
 
 export function makeCtl(init: Partial<CharCtl> = {}): CharCtl {
   return {
@@ -112,6 +124,13 @@ export function Character({ look, ctl, helmetColor = '#f5f5f5' }: { look: Look; 
   useFrame((state, dt) => {
     const t = state.clock.elapsedTime + ctl.phase;
     computePose(target, ctl.pose, t, ctl);
+    const waving = realNow() < (ctl.waveUntil ?? 0) && canWave(ctl.pose);
+    if (waving) {
+      // Ngoảnh về phía camera rồi vẫy tay phải.
+      eyeline.copy(state.camera.position);
+      hips.current!.parent!.worldToLocal(eyeline);
+      wave(target, t, Math.atan2(eyeline.x, eyeline.z));
+    }
     const k = first.current ? 1 : 1 - Math.exp(-Math.min(dt, 0.1) * 11);
     first.current = false;
     for (const key of POSE_KEYS) cur[key] += (target[key] - cur[key]) * k;
@@ -129,7 +148,7 @@ export function Character({ look, ctl, helmetColor = '#f5f5f5' }: { look: Look; 
     sR.current!.rotation.x = cur.sr;
 
     // Mặt: chớp mắt và biểu cảm.
-    const mood = ctl.mood;
+    const mood = waving ? 'happy' : ctl.mood;
     const blink = (t * 0.37 + ctl.phase) % 1 < 0.035 ? 0.12 : 1;
     let eye = blink;
     let brow = 0;
@@ -163,7 +182,7 @@ export function Character({ look, ctl, helmetColor = '#f5f5f5' }: { look: Look; 
     for (const name in props.current) {
       const g = props.current[name];
       // Đồ cầm cả hai tay có thêm bản cho tay trái, tên kết thúc bằng "Left".
-      if (g) g.visible = name === ctl.prop || name === `${ctl.prop}Left`;
+      if (g) g.visible = (name === ctl.prop && !waving) || name === `${ctl.prop}Left`;
     }
   });
 
@@ -316,6 +335,24 @@ export function Character({ look, ctl, helmetColor = '#f5f5f5' }: { look: Look; 
                   </group>
                 ))}
               </group>
+              <group ref={setProp('lixi')} visible={false} position={[0.06, 0.02, 0.03]} rotation={[1.2, 0, 0]}>
+                <Box a={[0.1, 0.17, 0.012]} p={[0, 0.05, 0]} c="#d62828" />
+                <Ball a={0.022} p={[0, 0.06, 0.006]} s={[1, 1, 0.4]} c="#ffd60a" cast={false} />
+              </group>
+              <group ref={setProp('racket')} visible={false} rotation={[0.12, 0, 0]}>
+                <Cyl a={[0.016, 0.02, 0.16]} p={[0, -0.02, 0]} c="#e63946" />
+                <Cyl a={[0.008, 0.008, 0.2]} p={[0, -0.19, 0]} c="#dfe3e8" />
+                <Torus a={[0.105, 0.011]} p={[0, -0.395, 0]} s={[1, 1.2, 1]} c="#e63946" />
+                <Cyl a={[0.1, 0.1, 0.004]} p={[0, -0.395, 0]} r={[Math.PI / 2, 0, 0]} s={[1, 1, 1.2]} c="#ffffff" opacity={0.45} cast={false} />
+              </group>
+              <group ref={setProp('beer')} visible={false} rotation={[1.25, 0, 0]}>
+                <Cyl a={[0.06, 0.05, 0.15]} p={[0, 0.04, 0]} c="#ffb703" opacity={0.9} />
+                <Cyl a={[0.062, 0.062, 0.035]} p={[0, 0.125, 0]} c="#ffffff" />
+              </group>
+              <group ref={setProp('icecream')} visible={false} rotation={[1.35, 0, 0]}>
+                <Cone a={[0.045, 0.13]} p={[0, 0.03, 0]} r={[Math.PI, 0, 0]} c="#e0a458" />
+                <Ball a={0.055} p={[0, 0.12, 0]} c="#b7e4c7" />
+              </group>
               <group ref={setProp('can')} visible={false} rotation={[1.3, 0, 0]}>
                 <Cyl a={[0.075, 0.075, 0.13]} p={[0, 0.04, 0]} c="#52b788" o={O} />
                 <Cyl a={[0.015, 0.022, 0.18]} p={[0, 0.1, 0.11]} r={[0.9, 0, 0]} c="#52b788" />
@@ -347,6 +384,13 @@ export function Character({ look, ctl, helmetColor = '#f5f5f5' }: { look: Look; 
     </group>
   );
 }
+
+/** Cả nhà ở quê: ông, bà, cháu. */
+export const FAMILY_LOOKS: Record<'ong' | 'ba' | 'chau', Look> = {
+  ong: { skin: '#e3ac84', hair: '#dfe3e8', shirt: '#8a6f55', pants: '#4a4038', shoes: '#6b4a32', hairStyle: 'short', glasses: true },
+  ba: { skin: '#efc19b', hair: '#c7ccd4', shirt: '#9b2f4f', pants: '#2b2433', shoes: '#6b4a32', hairStyle: 'bun' },
+  chau: { skin: '#f8d3b2', hair: '#2b2431', shirt: '#ffd23f', pants: '#3d7ea6', shoes: '#e63946', hairStyle: 'short' },
+};
 
 /** Vài kiểu nhân vật phụ. */
 export const NPC_LOOKS: Look[] = [

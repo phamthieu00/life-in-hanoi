@@ -1,5 +1,6 @@
 import { Color, Vector3 } from 'three';
 import { clamp, lerp, smoothstep } from './rng';
+import { HEAT_TEMP } from './weather';
 
 /**
  * Môi trường dùng chung (trời, nắng, mưa). Sky cập nhật mỗi khung hình,
@@ -23,9 +24,37 @@ export const env = {
   /** Cường độ mưa đã làm mượt, 0 – 1. */
   rain: 0,
   rainTarget: 0,
+  /** Sương mù và giông đã làm mượt, 0 – 1. */
+  fog: 0,
+  fogTarget: 0,
+  storm: 0,
+  stormTarget: 0,
+  /** Độ gắt của nắng nóng, 0 – 1 (ban đêm bằng 0). */
+  heat: 0,
   temp: null as number | null,
   lampsOn: false,
+  /** Đang bắn pháo hoa. */
+  fireworks: false,
+  /** Riêng ánh chớp của sét, 0 – 1 (đã giảm nếu máy bật giảm chuyển động). */
+  bolt: 0,
+  /** Ánh chớp hắt vào cảnh (pháo hoa, sét): cường độ 0 – 1 và màu. */
+  flash: 0,
+  flashColor: new Color('#ffffff'),
 };
+
+const calmMq = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+/** Máy bật "giảm chuyển động" thì ánh chớp chỉ sáng nhẹ. */
+const flashGain = () => (calmMq?.matches ? 0.25 : 1);
+
+const BOLT_COLOR = '#dfe8ff';
+
+/** Ánh pháo hoa và ánh sét dùng chung một luồng: cái nào sáng hơn thì lấy cái đó. */
+export function setFlash(k: number, color: string, bolt = 0): void {
+  const gain = flashGain();
+  env.bolt = clamp(bolt) * gain;
+  env.flash = clamp(Math.max(k, bolt)) * gain;
+  env.flashColor.set(bolt > k ? BOLT_COLOR : color);
+}
 
 /** Giờ mặt trời mọc/lặn gần đúng ở Hà Nội (giờ thập phân). */
 export function sunTimes(doy: number): { rise: number; set: number } {
@@ -62,6 +91,11 @@ const STOPS: Stop[] = [
 
 const RAIN_TOP = new Color('#77818f');
 const RAIN_HOR = new Color('#a9b2bc');
+const STORM_TOP = new Color('#3d4657');
+const STORM_HOR = new Color('#76808e');
+const FOG_SKY = new Color('#d3d8dc');
+const HEAT_TOP = new Color('#79b4e2');
+const HEAT_HOR = new Color('#fff0cc');
 
 export function updateEnv(secOfDay: number, doy: number, dt: number): void {
   const h = secOfDay / 3600;
@@ -105,5 +139,29 @@ export function updateEnv(secOfDay: number, doy: number, dt: number): void {
     env.skyTop.lerp(RAIN_TOP, grey);
     env.skyHorizon.lerp(RAIN_HOR, grey);
     env.lightIntensity *= 1 - 0.45 * env.rain;
+  }
+
+  const day = 1 - env.night;
+  env.storm += (env.stormTarget - env.storm) * k;
+  if (env.storm > 0.01) {
+    env.skyTop.lerp(STORM_TOP, env.storm * 0.8 * day);
+    env.skyHorizon.lerp(STORM_HOR, env.storm * 0.7 * day);
+    env.lightIntensity *= 1 - 0.3 * env.storm;
+  }
+
+  // Nắng nóng: trời bạc đi, chân trời vàng và nắng gắt hơn.
+  env.heat = smoothstep(HEAT_TEMP - 1, HEAT_TEMP + 2, env.temp ?? 0) * day * (1 - env.rain);
+  if (env.heat > 0.01) {
+    env.skyTop.lerp(HEAT_TOP, env.heat * 0.6);
+    env.skyHorizon.lerp(HEAT_HOR, env.heat * 0.6);
+    env.lightIntensity *= 1 + 0.14 * env.heat;
+  }
+
+  // Sương mù: cả vòm trời về một màu trắng đục, ban đêm thì chỉ xoá ranh giới giữa trời và đường chân trời.
+  env.fog += (env.fogTarget - env.fog) * k;
+  if (env.fog > 0.01) {
+    env.skyHorizon.lerp(FOG_SKY, env.fog * (0.1 + 0.78 * day));
+    env.skyTop.lerp(env.skyHorizon, env.fog * 0.88);
+    env.lightIntensity *= 1 - 0.5 * env.fog;
   }
 }

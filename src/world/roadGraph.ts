@@ -116,6 +116,7 @@ export const PLACES: Record<string, Place> = {
   thanh_xuan: { name: 'Thanh Xuân', i: 2, j: 7 },
   ha_dong: { name: 'Hà Đông', i: 0, j: 7 },
   gym_thanh_xuan: { name: 'Thanh Xuân', i: 5, j: 7 },
+  bia_thanh_xuan: { name: 'Thanh Xuân', i: 4, j: 7 },
   tay_ho: { name: 'Tây Hồ', i: 5, j: 1 },
   hoan_kiem: { name: 'Hoàn Kiếm', i: 10, j: 4 },
   hai_ba_trung: { name: 'Hai Bà Trưng', i: 9, j: 6 },
@@ -287,7 +288,8 @@ export function sampleRoute(route: Route, s: number, out: RoutePoint): RoutePoin
   return out;
 }
 
-export type RideKind = 'move' | 'light' | 'jam';
+/** `rest`: dừng nghỉ dọc đường khi đi xa. */
+export type RideKind = 'move' | 'light' | 'jam' | 'rest';
 
 interface RideItem {
   kind: RideKind;
@@ -360,12 +362,12 @@ export function planRide(route: Route, duration: number, seed: number, rush: boo
   return scheduleTrip(L, duration, events);
 }
 
-/** Xếp các lần dừng (đã sắp theo quãng đường) vào chuyến đi dài `L`, tổng thời gian đúng bằng `duration`. */
-export function scheduleTrip(L: number, duration: number, events: TripEvent[], ramp = 4): RidePlan {
+/** Xếp các lần dừng (đã sắp theo quãng đường) vào chuyến đi dài `L`, tổng thời gian đúng bằng `duration`. `top`: tốc độ tối đa lúc chạy. */
+export function scheduleTrip(L: number, duration: number, events: TripEvent[], ramp = 4, top = 5.5): RidePlan {
   // Nếu dừng nhiều quá khiến lúc chạy phải phóng nhanh thì rút ngắn thời gian dừng.
   const moveLen = L - events.reduce((sum, e) => sum + e.len, 0);
   let fixed = events.reduce((sum, e) => sum + e.dur, 0);
-  const maxFixed = Math.max(0, duration - moveLen / 5.5);
+  const maxFixed = Math.max(0, duration - moveLen / top);
   const shrink = fixed > maxFixed ? maxFixed / fixed : 1;
   fixed *= shrink;
   const moveTime = duration - fixed;
@@ -403,7 +405,7 @@ function posAt(plan: RidePlan, t: number): { s: number; kind: RideKind } {
   }
   const span = it.t1 - it.t0 || 1;
   const u = Math.min(1, Math.max(0, (t - it.t0) / span));
-  if (it.kind === 'light') return { s: it.s0, kind: it.kind };
+  if (it.kind === 'light' || it.kind === 'rest') return { s: it.s0, kind: it.kind };
   if (it.kind === 'jam') {
     // Nhích – dừng – nhích.
     const f = u + (Math.sin(u * Math.PI * 8) / (Math.PI * 8)) * 0.95;

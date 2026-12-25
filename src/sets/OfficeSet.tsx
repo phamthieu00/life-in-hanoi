@@ -160,7 +160,7 @@ export function OfficeSet() {
         <Plant p={[0.6, 0.74, 0.1]} kind="bush" s={0.45} pot="#ffffff" />
       </group>
       <Chair p={[0.7, 0, -1.37]} c="#80ed99" />
-      <Npc look={NPC_LOOKS[1]} ctl={npc[1]} p={[0.7, 0, -1.37]} />
+      <Npc look={NPC_LOOKS[1]} ctl={npc[1]} p={[0.7, 0, -1.37]} lines={['Ai restart staging đấy?', 'PR của mình xem giúp với 🙏', 'Họp 5 phút nhé!']} />
 
       {/* Bàn sát tường sau bên phải */}
       <group position={[3.3, 0, -3.05]}>
@@ -170,8 +170,8 @@ export function OfficeSet() {
       </group>
       <Chair p={[3.1, 0, -2.3]} r={[0, Math.PI, 0]} c="#ffd166" />
       <group ref={atDesks}>
-        <Npc look={NPC_LOOKS[0]} ctl={npc[0]} p={[0.1, 0, 1.05]} ry={Math.PI} />
-        <Npc look={NPC_LOOKS[2]} ctl={npc[2]} p={[3.1, 0, -2.3]} ry={Math.PI} />
+        <Npc look={NPC_LOOKS[0]} ctl={npc[0]} p={[0.1, 0, 1.05]} ry={Math.PI} lines={['Chiều trà sữa không? 🧋', 'Deadline mai đấy']} />
+        <Npc look={NPC_LOOKS[2]} ctl={npc[2]} p={[3.1, 0, -2.3]} ry={Math.PI} lines={['Pha cà phê cho cả team đây ☕']} />
       </group>
 
       {/* Bàn thấp ăn trưa. Phía gần camera để trống cho khỏi che nhân vật chính. */}
@@ -182,8 +182,8 @@ export function OfficeSet() {
       <Stool p={[-1.86, 0, 1.73]} c="#ffd166" h={0.3} />
       <Stool p={[-0.85, 0, 1.95]} c="#ff8fab" h={0.3} />
       <group ref={atTable} visible={false}>
-        <Npc look={NPC_LOOKS[0]} ctl={npc[3]} p={[-0.85, 0, 1.95]} ry={-0.87} />
-        <Npc look={NPC_LOOKS[2]} ctl={npc[4]} p={[-1.86, 0, 1.73]} ry={0.44} />
+        <Npc look={NPC_LOOKS[0]} ctl={npc[3]} p={[-0.85, 0, 1.95]} ry={-0.87} lines={['Trưa nay ăn gì ngon thế?', 'Chia mình miếng trứng 🍳']} />
+        <Npc look={NPC_LOOKS[2]} ctl={npc[4]} p={[-1.86, 0, 1.73]} ry={0.44} lines={['Ăn xong ngủ trưa 15 phút nhé', 'Mời bạn!']} />
       </group>
       <group ref={boxes} visible={false}>
         <LunchBox p={[-1.85, 0.465, 2.52]} ry={Math.PI / 2} />
@@ -229,7 +229,7 @@ export function OfficeSet() {
       <Plant p={[-4.5, 0, 3.1]} kind="monstera" s={1.5} pot="#e76f51" />
       <Plant p={[4.5, 0, -3.1]} kind="tall" s={1.3} pot="#ffffff" />
       {/* Mùa Noel / Tết: cây thông hoặc cây quất đứng thay chậu cây này. */}
-      {!season && <Plant p={[-2.2, 0, -3.2]} kind="bush" s={1.1} pot="#9ad1d4" />}
+      {season !== 'noel' && season !== 'tet' && <Plant p={[-2.2, 0, -3.2]} kind="bush" s={1.1} pot="#9ad1d4" />}
       <OfficeSeason season={season} />
     </Shell>
   );

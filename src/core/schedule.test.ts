@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { isNewYearEve } from './que';
 import { isWorkday } from './routine';
-import { ALL_PLANS, planDay, resolve, validatePlan, type Segment } from './schedule';
+import { ALL_PLANS, WEEKEND_MODES, planDay, resolve, validatePlan, type Segment } from './schedule';
 import { fmtClock, hanoi, hanoiMs, parseHanoi } from './time';
 
 // 24/12/2026 là thứ Năm, 25 thứ Sáu, 26 thứ Bảy, 27 Chủ nhật, 28 thứ Hai.
@@ -42,7 +43,7 @@ const find = (plan: Segment[], test: (s: Segment) => boolean) => plan.find(test)
 describe('lịch thật của từng ngày', () => {
   it('ngày nào cũng nối tiếp, phủ kín cả ngày, không có hai đoạn liền nhau cùng một việc', () => {
     for (const day of DAYS) {
-      for (const mode of ['auto', 'home', 'cafe'] as const) {
+      for (const mode of WEEKEND_MODES) {
         const plan = planDay(day, mode);
         expect(validatePlan(plan), `${day} ${mode}`).toEqual([]);
         plan.forEach((s, i) => expect(i > 0 && s.activity === plan[i - 1].activity, `${day} ${s.activity}`).toBe(false));
@@ -56,11 +57,16 @@ describe('lịch thật của từng ngày', () => {
     expect(shapes.size).toBeGreaterThan(15);
   });
 
-  it('ngày đi làm luôn dậy 06:30, ngủ trước 23:30, kể cả thứ Sáu và hôm tăng ca', () => {
+  it('ngày đi làm luôn dậy 06:30, ngủ trước 23:30 (trừ đêm giao thừa), kể cả thứ Sáu và hôm tăng ca', () => {
     for (const day of WORKDAYS) {
       const plan = planDay(day);
       expect(plan[0]).toMatchObject({ activity: 'sleep', end: clock(6, 30) });
       const bed = plan[plan.length - 1];
+      // Đêm giao thừa thức xem phim tới sang ngày mới.
+      if (isNewYearEve(day)) {
+        expect(bed.activity).toBe('movie');
+        continue;
+      }
       expect(bed.activity).toBe('sleep');
       expect(bed.start).toBeLessThanOrEqual(clock(23, 30));
       expect(bed.start).toBeGreaterThanOrEqual(clock(23, 20));

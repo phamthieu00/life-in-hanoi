@@ -1,16 +1,15 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
-import * as THREE from 'three';
 import type { Group } from 'three';
 import { NPC_LOOKS, makeCtl } from '../character/Character';
 import { Motorbike } from '../character/Motorbike';
 import { ME } from '../config/me';
 import { env } from '../core/env';
 import { stage } from '../core/stage';
-import { Ball, Box, Cone, Cyl, RBox, canvasTex, gradientMap, toonMat } from '../toon/toon';
-import { makeFacade } from '../world/City';
-import { Bowl, CeilingLamp, Npc, O, Poster, Steam, Stool, floorTex, type CamDef, type SpotDef } from './common';
+import { Ball, Box, Cone, Cyl, RBox } from '../toon/toon';
+import { Bowl, CeilingLamp, Npc, O, Poster, Steam, Stool, type CamDef, type SpotDef } from './common';
 import { LunchSeason, useSeason } from './Seasonal';
+import { Awning, Glass, House, LowTable, Pavement, StreetTree } from './street';
 
 export const LUNCH_SPOTS: Record<string, SpotDef> = {
   stool: { p: [0.3, 0, -1.95], ry: 0, seat: 0.42 },
@@ -30,58 +29,8 @@ const SIGN = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
   ctx.fillText('BÚN CHẢ · TRÀ ĐÁ', w / 2, 84);
 };
 
-function House({ x, w, h, floors, seed, tint }: { x: number; w: number; h: number; floors: number; seed: number; tint: string }) {
-  const mats = useMemo(() => {
-    const f = makeFacade(floors, seed);
-    const side = new THREE.MeshToonMaterial({ color: tint, gradientMap });
-    const front = new THREE.MeshToonMaterial({ color: tint, map: f.map, gradientMap });
-    return [side, side, side, side, front, side];
-  }, [floors, seed, tint]);
-  return (
-    <mesh position={[x, h / 2, -6.6]} material={mats} castShadow receiveShadow>
-      <boxGeometry args={[w, h, 4]} />
-    </mesh>
-  );
-}
-
-function LowTable({ x, z }: { x: number; z: number }) {
-  return (
-    <group position={[x, 0, z]}>
-      <RBox a={[0.95, 0.05, 0.62, 0.02]} p={[0, 0.44, 0]} c="#3d9bff" o={O} />
-      {[
-        [-0.4, -0.25],
-        [0.4, -0.25],
-        [-0.4, 0.25],
-        [0.4, 0.25],
-      ].map(([px, pz], i) => (
-        <Cyl key={i} a={[0.025, 0.03, 0.42]} p={[px, 0.21, pz]} c="#2f7fd6" />
-      ))}
-    </group>
-  );
-}
-
-function Glass({ p }: { p: [number, number, number] }) {
-  return (
-    <group position={p}>
-      <Cyl a={[0.05, 0.04, 0.13]} p={[0, 0.065, 0]} c="#d9a441" opacity={0.8} />
-      <Cyl a={[0.053, 0.043, 0.14]} p={[0, 0.07, 0]} c="#ffffff" opacity={0.3} />
-    </group>
-  );
-}
-
 /** Quán phở vỉa hè gần văn phòng. */
 export function LunchSet() {
-  const pave = useMemo(() => floorTex('pave', '#d9cdb8', '#c2b59d', [7, 4]), []);
-  const paveMat = useMemo(() => toonMat('#ffffff', { map: pave }), [pave]);
-  const stripes = useMemo(() => {
-    const tex = canvasTex(128, 32, (ctx, w, h) => {
-      for (let i = 0; i < 8; i++) {
-        ctx.fillStyle = i % 2 ? '#ffffff' : '#e63946';
-        ctx.fillRect((i * w) / 8, 0, w / 8, h);
-      }
-    });
-    return toonMat('#ffffff', { map: tex, double: true });
-  }, []);
   const bowls = useRef<Group>(null);
   const teas = useRef<Group>(null);
   const eating = useRef(true);
@@ -111,13 +60,7 @@ export function LunchSet() {
 
   return (
     <group>
-      <RBox a={[15.6, 0.6, 12.6, 0.12]} p={[0, -0.52, -0.5]} c="#3d3654" o={0.03} />
-      <Box a={[15, 0.24, 7]} p={[0, -0.12, -3]} mat={paveMat} cast={false} />
-      <Box a={[15, 0.14, 5]} p={[0, -0.17, 3]} c="#4b4e59" cast={false} />
-      <Box a={[15, 0.26, 0.3]} p={[0, -0.11, 0.5]} c="#f1f1f1" cast={false} />
-      {[-6, -3, 0, 3, 6].map((x) => (
-        <Box key={x} a={[1.4, 0.15, 0.16]} p={[x, -0.165, 3]} c="#ffd866" cast={false} />
-      ))}
+      <Pavement />
 
       {/* Dãy nhà phía sau */}
       <House x={-5.2} w={4.6} h={9.6} floors={3} seed={11} tint="#f8e6a8" />
@@ -125,11 +68,7 @@ export function LunchSet() {
       <House x={4.9} w={5.6} h={9.8} floors={3} seed={37} tint="#f7d0b9" />
 
       {/* Mái bạt, biển hiệu, xe phở */}
-      <mesh position={[-2.6, 2.75, -3.5]} rotation={[0.28, 0, 0]} material={stripes} castShadow>
-        <boxGeometry args={[6.4, 0.06, 2.6]} />
-      </mesh>
-      <Cyl a={[0.035, 0.035, 2.5]} p={[-5.6, 1.25, -2.35]} c="#8d949e" />
-      <Cyl a={[0.035, 0.035, 2.5]} p={[0.4, 1.25, -2.35]} c="#8d949e" />
+      <Awning x0={-5.8} x1={0.6} />
       <Poster p={[-2.6, 3.7, -4.55]} size={[4.2, 1.2]} frame="#7a0c14" draw={SIGN} px={384} />
       <group position={[-3.9, 0, -3.1]}>
         <RBox a={[1.9, 0.85, 0.8, 0.05]} p={[0, 0.5, 0]} c="#f1faee" o={O} />
@@ -147,7 +86,7 @@ export function LunchSet() {
           <Cyl key={i} a={[0.13, 0.08, 0.05]} p={[1.15, 0.96 + i * 0.045, 0.2]} c="#ffffff" />
         ))}
       </group>
-      <Npc look={NPC_LOOKS[0]} ctl={npc[2]} p={[-4.3, 0, -3.95]} ry={0.25} />
+      <Npc look={NPC_LOOKS[0]} ctl={npc[2]} p={[-4.3, 0, -3.95]} ry={0.25} lines={['Ăn gì cô làm cho? 🍜', 'Thêm quẩy không cháu?']} />
 
       <LunchSeason season={season} />
 
@@ -156,8 +95,8 @@ export function LunchSet() {
       <Stool p={[0.3, 0, -1.95]} c="#e63946" h={0.3} />
       <Stool p={[1.4, 0, -1.35]} c="#e63946" h={0.3} />
       <Stool p={[-0.6, 0, -1.25]} c="#e63946" h={0.3} />
-      <Npc look={NPC_LOOKS[1]} ctl={npc[0]} p={[1.4, 0, -1.35]} ry={-Math.PI / 2} />
-      <Npc look={NPC_LOOKS[2]} ctl={npc[1]} p={[-0.6, 0, -1.25]} ry={Math.PI / 2} />
+      <Npc look={NPC_LOOKS[1]} ctl={npc[0]} p={[1.4, 0, -1.35]} ry={-Math.PI / 2} lines={['Hôm nay đến lượt ai trả nhỉ?', 'Cay quá 🌶️']} />
+      <Npc look={NPC_LOOKS[2]} ctl={npc[1]} p={[-0.6, 0, -1.25]} ry={Math.PI / 2} lines={['Cho em thêm trà đá!', 'Ăn nhanh còn về họp']} />
       <group ref={bowls}>
         <Bowl p={[0.3, 0.47, -1.38]} />
         <Steam p={[0.3, 0.62, -1.38]} on={eating} />
@@ -188,19 +127,14 @@ export function LunchSet() {
       <LowTable x={3.3} z={-2.3} />
       <Stool p={[3.3, 0, -3.05]} c="#ffd166" h={0.3} />
       <Stool p={[4.2, 0, -2.3]} c="#ffd166" h={0.3} />
-      <Npc look={NPC_LOOKS[4]} ctl={npc[3]} p={[3.3, 0, -3.05]} />
+      <Npc look={NPC_LOOKS[4]} ctl={npc[3]} p={[3.3, 0, -3.05]} lines={['Quán đông thế nhỉ', 'Một suất mang về ạ']} />
       <Glass p={[3.3, 0.47, -2.4]} />
 
       {/* Ấm trà đá, cây, cột điện, xe dựng vỉa hè */}
       <Stool p={[-1.6, 0, -2.6]} c="#3d9bff" h={0.3} />
       <Cyl a={[0.16, 0.18, 0.26]} p={[-1.6, 0.45, -2.6]} c="#c9ced6" o={0.014} />
       <Cyl a={[0.03, 0.02, 0.2]} p={[-1.4, 0.5, -2.6]} r={[0, 0, -1.0]} c="#c9ced6" />
-      <group position={[-5.2, 0, -0.2]}>
-        <Cyl a={[0.16, 0.22, 2.6]} p={[0, 1.3, 0]} c="#8a623f" o={O} />
-        <Ball a={1.25} p={[0, 3.3, 0]} c="#5fb85a" o={0.03} />
-        <Ball a={0.85} p={[0.9, 2.8, 0.3]} c="#74c365" o={0.03} />
-        <Ball a={0.8} p={[-0.8, 2.9, -0.3]} c="#4ea651" o={0.03} />
-      </group>
+      <StreetTree p={[-5.2, 0, -0.2]} />
       <group position={[-7.1, 0, 0.1]}>
         <Cyl a={[0.1, 0.13, 6]} p={[0, 3, 0]} c="#70757f" />
         <Box a={[1.6, 0.1, 0.1]} p={[0, 5.5, 0]} c="#5d6470" />

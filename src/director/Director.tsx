@@ -2,26 +2,40 @@ import { Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Group } from 'three';
+import { audio } from '../audio/engine';
 import { Character, makeCtl } from '../character/Character';
+import { Luggage } from '../character/Luggage';
 import { BIKE_RIDER_Z, BIKE_SEAT, Motorbike, type BikeCtl } from '../character/Motorbike';
 import { ME } from '../config/me';
 import type { Scene, Spot } from '../config/schedule';
 import { isLive, simNow, useApp } from '../core/clock';
-import { env, updateEnv } from '../core/env';
+import { env, setFlash, updateEnv } from '../core/env';
+import { fireClock, glowAt } from '../core/fireworks';
+import { tripOf } from '../core/que';
+import { SAY_S, heroReply, heroSay, reactions, realNow } from '../core/reactions';
 import { hash2 } from '../core/rng';
 import { resolve, type Resolved } from '../core/schedule';
-import { activeSeason } from '../core/season';
+import { activeSeason, fireworksAt } from '../core/season';
 import { stage } from '../core/stage';
 import { weatherAt } from '../core/weather';
+import { lightningAt } from '../core/lightning';
+import { BEER_CAM, BEER_SPOTS, BeerSet } from '../sets/BeerSet';
 import { CAFE_CAM, CAFE_SPOTS, CafeSet } from '../sets/CafeSet';
 import type { CamDef, SpotDef } from '../sets/common';
+import { COURT_CAM, COURT_SPOTS, CourtSet } from '../sets/CourtSet';
 import { GYM_CAM, GYM_SPOTS, GymSet } from '../sets/GymSet';
+import { LAKE_CAM, LAKE_SPOTS, LakeSet } from '../sets/LakeSet';
 import { LUNCH_CAM, LUNCH_SPOTS, LunchSet } from '../sets/LunchSet';
 import { OFFICE_CAM, OFFICE_SPOTS, OfficeSet } from '../sets/OfficeSet';
+import { QUE_CAM, QUE_SPOTS, QueSet } from '../sets/QueSet';
+import { SaidBubble } from '../sets/Said';
+import { Tap } from '../sets/Tap';
+import { RoadSet } from '../sets/RoadSet';
 import { ROOM_CAM, ROOM_SPOTS, RoomSet } from '../sets/RoomSet';
 import { terms } from '../terminal/engine';
 import { City, SITES } from '../world/City';
-import { buildRoute, planRide, rideAt, routeNodes, sampleRoute, type RidePlan, type Route } from '../world/roadGraph';
+import { TRIP_KM, laneX, planHighway, type Highway } from '../world/highway';
+import { buildRoute, nodePos, placeNode, planRide, rideAt, routeNodes, sampleRoute, type RidePlan, type Route } from '../world/roadGraph';
 import { heroSignal, override } from '../world/signals';
 import { Sky } from '../world/Sky';
 import { TrafficLights } from '../world/TrafficLights';
@@ -38,18 +52,33 @@ const SPOTS: Record<Scene, Record<string, SpotDef>> = {
   lunch: LUNCH_SPOTS,
   gym: GYM_SPOTS,
   city: {},
+  road: {},
+  que: QUE_SPOTS,
+  court: COURT_SPOTS,
+  lake: LAKE_SPOTS,
+  beer: BEER_SPOTS,
 };
 
-const CAMS: Record<Exclude<Scene, 'city'>, CamDef> = {
+const CAMS: Record<Exclude<Scene, 'city' | 'road'>, CamDef> = {
   room: ROOM_CAM,
   office: OFFICE_CAM,
   cafe: CAFE_CAM,
   lunch: LUNCH_CAM,
   gym: GYM_CAM,
+  que: QUE_CAM,
+  court: COURT_CAM,
+  lake: LAKE_CAM,
+  beer: BEER_CAM,
 };
 
-const SEATED = new Set(['sit', 'type', 'think', 'drinkSit', 'panic', 'cheer', 'eat', 'pet', 'lounge', 'phone', 'talk']);
-const SCENE_SITE: Record<Scene, Spot | null> = { room: 'home', office: 'office', lunch: 'office', cafe: 'cafe', gym: 'gym', city: null };
+const SEATED = new Set(['sit', 'type', 'think', 'drinkSit', 'panic', 'cheer', 'eat', 'pet', 'lounge', 'phone', 'talk', 'wrap', 'toast']);
+const SCENE_SITE: Record<Scene, Spot | null> = { room: 'home', office: 'office', lunch: 'office', cafe: 'cafe', gym: 'gym', city: null, road: null, que: null, court: 'court', lake: 'lake', beer: 'beer' };
+/** Quê và quốc lộ nằm ngoài bản đồ: ghim đặt ở mép nam, phía đường về Ninh Bình. */
+const SOUTH_EDGE = { x: -20, z: 455 };
+const HERE: Partial<Record<Scene, string>> = { road: 'đang trên đường đi Ninh Bình', que: `đang ở quê, ${ME.que}` };
+
+/** Phố đi bộ không phải một toà nhà: ghim đặt ngay góc hồ. */
+const LAKE_POS = nodePos(placeNode(ME.lake));
 
 const walks = new Map<string, Route>();
 function walkFor(from: Spot, to: Spot): Route {
@@ -92,10 +121,24 @@ function ridePlan(r: Resolved, route: Route): RidePlan {
   return planCache;
 }
 
+let highwayKey = '';
+let highwayCache: Highway | null = null;
+function highwayFor(r: Resolved): Highway {
+  const key = `${r.time.dayIndex}|${r.seg.start}|${r.seg.to}`;
+  if (key !== highwayKey || !highwayCache) {
+    highwayKey = key;
+    highwayCache = planHighway(r.seg.end - r.seg.start, r.time.dayIndex, r.seg.to === 'que');
+  }
+  return highwayCache;
+}
+
+/** Bản đồ Hà Nội được thu nhỏ khoảng 1:3 so với thực tế, nên tốc độ hiển thị nhân lên cho giống thật. */
+const MAP_SCALE = 3;
+
 function Bubble() {
   const [text, setText] = useState('');
   useEffect(() => {
-    const id = window.setInterval(() => setText(stage.bubble), 200);
+    const id = window.setInterval(() => setText(stage.bubble), 80);
     return () => window.clearInterval(id);
   }, []);
   if (!text) return null;
@@ -138,7 +181,13 @@ export function Director() {
     updateEnv(r.time.secOfDay, r.time.doy, dt);
     const weather = weatherAt(ms, isLive());
     env.rainTarget = weather.rain;
+    env.fogTarget = weather.fog;
+    env.stormTarget = weather.storm;
     env.temp = weather.temp;
+    env.fireworks = fireworksAt(ms) !== null;
+    const glow = env.fireworks ? glowAt(fireClock()) : null;
+    const bolt = env.storm > 0.5 ? lightningAt(fireClock())?.k : 0;
+    setFlash(glow?.k ?? 0, glow?.color ?? '#ffffff', bolt);
 
     const beat = beatFor(r);
 
@@ -155,6 +204,8 @@ export function Director() {
         shown.current = f.next;
         stage.scene = f.next;
         stage.camSnap = true;
+        // Người vừa nói đã khuất khỏi cảnh.
+        reactions.said = reactions.hero = null;
         setScene(f.next);
         f.phase = 'in';
         f.t = -0.25;
@@ -192,7 +243,55 @@ export function Director() {
       stage.status = beat.status;
       stage.heroSpot = beat.spot;
 
-      if (now === 'city') {
+      if (now === 'road') {
+        const toQue = r.seg.to === 'que';
+        const { plan, length, rest } = highwayFor(r);
+        const ride = rideAt(plan, r.progress);
+        const x = laneX(ride.s, rest);
+        const resting = ride.kind === 'rest';
+        stage.road = { s: ride.s, length, rest, toQue, load: !toQue ? 'gifts' : tripOf(r.time.dayIndex)?.kind === 'am' ? 'tet' : 'bag' };
+        override.current = null;
+        g.position.set(x, 0.03, 0);
+        yaw.current = Math.atan2(laneX(ride.s + 1, rest) - laneX(ride.s - 1, rest), 2);
+        g.rotation.y = yaw.current;
+        const stopped = ride.speed < 0.25;
+        bikeCtl.speed = ride.speed;
+        bikeCtl.lean = 0;
+        bikeCtl.light = env.night > 0.3;
+        bike.current!.visible = true;
+        heroCtl.step = null;
+        heroCtl.seat = BIKE_SEAT;
+        heroCtl.pose = resting ? 'drinkStand' : stopped ? 'rideStop' : 'ride';
+        heroCtl.prop = resting ? 'glass' : 'none';
+        heroCtl.helmet = !resting;
+        heroCtl.santaHat = false;
+        heroCtl.backpack = true;
+        heroCtl.raincoat = env.rain > 0.15;
+        // Nghỉ chân: xuống xe, đứng cạnh xe uống nước, quay mặt ra đường.
+        heroInner.current!.position.set(resting ? -1.15 : 0, 0, resting ? 0.35 : BIKE_RIDER_Z);
+        heroInner.current!.rotation.set(0, resting ? 0.9 : 0, 0);
+        stage.ride = {
+          mode: 'bike',
+          from: r.seg.from ?? 'home',
+          to: r.seg.to ?? 'que',
+          s: ride.s,
+          total: length,
+          speed: ride.speed,
+          stopped,
+          kmh: (ride.speed / length) * TRIP_KM * 3600,
+          reason: ride.kind === 'light' ? 'light' : resting ? 'rest' : '',
+        };
+        if (ride.kind === 'light') stage.status = `${beat.status} · đang chờ đèn đỏ`;
+        else if (resting) stage.status = `${beat.status} · dừng uống cốc nước mía`;
+        else stage.status = `${beat.status} · còn ${Math.max(1, Math.round((1 - ride.s / length) * TRIP_KM))} km`;
+        if (resting) {
+          stage.focus.set(x - 1.8, 1.25, 0.6);
+          stage.camPos.set(x + 6.2, 3.1, -6.6);
+        } else {
+          stage.focus.set(x + 0.2, 1.75, 6);
+          stage.camPos.set(x + 2.3, 3.9, -10);
+        }
+      } else if (now === 'city') {
         const walk = r.seg.activity === 'walk' ? walkFor(r.seg.from ?? 'home', r.seg.to ?? 'gym') : null;
         const route = walk ?? routeFor(r.seg.from ?? 'home', r.seg.to ?? 'office');
         const plan = ridePlan(r, route);
@@ -219,8 +318,9 @@ export function Director() {
         heroCtl.backpack = true;
         heroCtl.raincoat = env.rain > 0.15;
         heroCtl.mood = ride.kind === 'jam' ? 'focus' : 'happy';
-        heroInner.current!.position.z = walk ? 0 : BIKE_RIDER_Z;
-        heroInner.current!.rotation.x = 0;
+        heroInner.current!.position.set(0, 0, walk ? 0 : BIKE_RIDER_Z);
+        heroInner.current!.rotation.set(0, 0, 0);
+        stage.road = null;
         bike.current!.visible = !walk;
         stage.ride = {
           mode: walk ? 'walk' : 'bike',
@@ -230,6 +330,7 @@ export function Director() {
           total: route.length,
           speed: ride.speed,
           stopped,
+          kmh: ride.speed * 3.6 * (walk ? 1 : MAP_SCALE),
           reason: ride.kind === 'light' ? 'light' : ride.kind === 'jam' ? 'jam' : '',
         };
         if (ride.kind === 'light') stage.status = `${beat.status} · ${walk ? 'chờ đèn để qua đường' : 'đang chờ đèn đỏ'}`;
@@ -249,11 +350,16 @@ export function Director() {
         }
       } else {
         stage.ride = null;
-        heroCtl.step = null;
+        stage.road = null;
         override.current = null;
         bike.current!.visible = false;
         const spot = SPOTS[now][beat.spot];
-        let spotYaw = spot?.ry ?? 0;
+        // Vị trí và tay vợt lấy cùng một đồng hồ với các bạn trong cảnh.
+        const move = spot?.move?.(state.clock.elapsedTime);
+        heroCtl.step = move?.step ?? null;
+        heroCtl.swing = move?.swing ?? null;
+        heroCtl.pace = move?.pace ?? 0;
+        let spotYaw = move?.ry ?? spot?.ry ?? 0;
         heroCtl.seat = spot?.seat ?? 0.55;
         typing.current += ((term ? term.keyActivity : 0) - typing.current) * Math.min(1, dt * 12);
         heroCtl.typing = Math.max(0.15, typing.current);
@@ -283,19 +389,20 @@ export function Director() {
           }
         }
 
-        if (spot) g.position.set(...spot.p);
+        if (spot) g.position.set(...(move?.p ?? spot.p));
         let d = spotYaw - yaw.current;
         d = Math.atan2(Math.sin(d), Math.cos(d));
         yaw.current += d * (stage.camSnap ? 1 : Math.min(1, dt * 7));
         g.rotation.y = yaw.current;
-        heroInner.current!.position.z = 0;
-        heroInner.current!.rotation.x = spot?.lie ? -Math.PI / 2 : 0;
+        heroInner.current!.position.set(0, 0, 0);
+        heroInner.current!.rotation.set(spot?.lie ? -Math.PI / 2 : 0, 0, 0);
 
-        const cam = CAMS[now];
+        const cam = spot?.cam ?? CAMS[now];
         const t = state.clock.elapsedTime;
         // Góc máy của cảnh, nghiêng nhẹ về phía chỗ nhân vật đang đứng/ngồi.
-        const bx = (g.position.x - cam.focus[0]) * 0.4;
-        const bz = (g.position.z - cam.focus[2]) * 0.4;
+        const follow = cam.follow ?? 0.4;
+        const bx = (g.position.x - cam.focus[0]) * follow;
+        const bz = (g.position.z - cam.focus[2]) * follow;
         stage.focus.set(cam.focus[0] + bx, cam.focus[1], cam.focus[2] + bz);
         stage.camPos.set(cam.pos[0] + bx * 0.7 + Math.sin(t * 0.13) * 0.5, cam.pos[1] + Math.sin(t * 0.09) * 0.2, cam.pos[2] + bz * 0.7 + Math.cos(t * 0.11) * 0.4);
       }
@@ -303,10 +410,12 @@ export function Director() {
     stage.heroPos.copy(g.position);
     stage.heroYaw = yaw.current;
 
-    // Bong bóng suy nghĩ.
+    // Bong bóng suy nghĩ. Câu trả lời người xem vừa bấm thì ưu tiên, trừ khi đang có sự cố.
     const t = state.clock.elapsedTime;
+    const reply = reactions.hero && realNow() < reactions.hero.until ? reactions.hero.text : '';
     if (term?.mood === 'panic') stage.bubble = term.bubble;
     else if (term?.mood === 'cheer') stage.bubble = '🎉 Lại xanh rồi!';
+    else if (reply) stage.bubble = reply;
     else if (stage.flags.asleep) stage.bubble = '💤';
     else {
       const slot = Math.floor(t / 13);
@@ -315,7 +424,7 @@ export function Director() {
       stage.bubble = show ? bubbles[Math.floor(hash2(slot, 5) * bubbles.length)] : '';
     }
     const spotNow = SPOTS[now][stage.heroSpot];
-    const lift = now === 'city' ? 2.45 : SEATED.has(heroCtl.pose) ? heroCtl.seat + 1.55 : 2.35;
+    const lift = now === 'city' || now === 'road' ? 2.45 : SEATED.has(heroCtl.pose) ? heroCtl.seat + 1.55 : 2.35;
     if (spotNow?.bubble) bubble.current!.position.set(g.position.x + spotNow.bubble[0], g.position.y + spotNow.bubble[1], g.position.z + spotNow.bubble[2]);
     else bubble.current!.position.set(g.position.x, g.position.y + lift, g.position.z);
 
@@ -327,9 +436,21 @@ export function Director() {
       stage.camPos.set(80, 1150, 1000);
       const site = SITES.find((s) => s.kind === SCENE_SITE[now]);
       if (site) here.current!.position.set(site.x, 60, site.z);
+      else if (now === 'lake') here.current!.position.set(LAKE_POS[0], 26, LAKE_POS[1]);
+      else if (HERE[now]) here.current!.position.set(SOUTH_EDGE.x, 26, SOUTH_EDGE.z);
       else here.current!.position.set(g.position.x, 26, g.position.z);
     }
   }, -10);
+
+  const tapHero = (_: Group, n: number) => {
+    const r = resolve(simNow(), useApp.getState().weekend);
+    const driving = heroCtl.pose === 'ride' || heroCtl.pose === 'rideStop';
+    const reply = heroReply({ activity: r.seg.activity, driving, incident: stage.term !== null && stage.term.mood !== 'normal' }, n);
+    if (!reply) return;
+    heroSay(reply.text);
+    if (reply.wave) heroCtl.waveUntil = realNow() + SAY_S * 0.8;
+    if (reply.horn) audio.play('beep');
+  };
 
   return (
     <>
@@ -340,16 +461,25 @@ export function Director() {
       {!overview && scene === 'cafe' && <CafeSet />}
       {!overview && scene === 'lunch' && <LunchSet />}
       {!overview && scene === 'gym' && <GymSet />}
+      {!overview && scene === 'road' && <RoadSet />}
+      {!overview && scene === 'que' && <QueSet />}
+      {!overview && scene === 'court' && <CourtSet />}
+      {!overview && scene === 'lake' && <LakeSet />}
+      {!overview && scene === 'beer' && <BeerSet />}
       <City visible={overview || scene === 'city'} />
       <Traffic visible={overview || scene === 'city'} />
       <TrafficLights visible={overview || scene === 'city'} />
 
       <group ref={hero}>
         <group ref={bike} visible={false}>
-          <Motorbike color={ME.bike.color} plate={ME.bike.plate} ctl={bikeCtl} />
+          <Motorbike color={ME.bike.color} plate={ME.bike.plate} ctl={bikeCtl}>
+            <Luggage />
+          </Motorbike>
         </group>
         <group ref={heroInner}>
-          <Character look={ME.look} ctl={heroCtl} />
+          <Tap onTap={tapHero}>
+            <Character look={ME.look} ctl={heroCtl} />
+          </Tap>
         </group>
       </group>
       <group ref={bubble}>
@@ -357,10 +487,11 @@ export function Director() {
           <Bubble />
         </Html>
       </group>
+      <SaidBubble />
       <group ref={here}>
         {overview && (
           <Html portal={htmlPortal} center zIndexRange={[40, 0]} style={{ pointerEvents: 'none' }}>
-            <div className="map-label map-label-me">📍 {ME.name} đang ở đây</div>
+            <div className="map-label map-label-me">📍 {ME.name} {HERE[scene] ?? 'đang ở đây'}</div>
           </Html>
         )}
       </group>

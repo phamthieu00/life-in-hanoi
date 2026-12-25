@@ -1,12 +1,14 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import type { Scene } from '../config/schedule';
 import { useApp } from '../core/clock';
 import { env } from '../core/env';
 import { stage } from '../core/stage';
 
 const COUNT = 1600;
 const HEIGHT = 34;
+const OUTDOOR = new Set<Scene>(['city', 'road', 'lunch', 'que', 'lake', 'beer']);
 
 /** Mưa: các vệt nước rơi quanh điểm camera đang nhìn (chỉ vẽ ở cảnh ngoài trời). */
 export function Rain() {
@@ -28,11 +30,11 @@ export function Rain() {
 
   useFrame((state) => {
     const mesh = lines.current!;
-    const outdoor = stage.scene === 'city' || stage.scene === 'lunch';
+    const outdoor = OUTDOOR.has(stage.scene);
     mesh.visible = env.rain > 0.04 && outdoor && !overview;
     if (!mesh.visible) return;
     const t = state.clock.elapsedTime;
-    const radius = stage.scene === 'city' ? 34 : 12;
+    const radius = stage.scene === 'city' || stage.scene === 'road' ? 34 : 12;
     const n = Math.floor(COUNT * Math.min(1, env.rain * 1.1));
     const { pos, seeds } = data;
     for (let i = 0; i < n; i++) {

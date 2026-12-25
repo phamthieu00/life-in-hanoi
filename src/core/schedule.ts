@@ -2,6 +2,8 @@ import {
   ACT_META,
   CAFE_CHANCE,
   JITTER,
+  MORNING_COURT,
+  NIGHT_OUT,
   WEEKDAY,
   WEEKEND_CAFE_AM,
   WEEKEND_CAFE_PM,
@@ -12,11 +14,14 @@ import {
   type Spot,
 } from '../config/schedule';
 import { holidayName } from './holidays';
+import { AFTER_MIDNIGHT, isNewYearEve, newYearKind, pretendTrip, queDay, tripOf } from './que';
 import { hash2 } from './rng';
-import { isWorkday, routineOf, type Routine } from './routine';
+import { badmintonOn, isWorkday, nightOf, routineOf, type Routine } from './routine';
+import { FIREWORKS_SECONDS, nightShow } from './season';
 import { DAY_S, hanoi, hm, type HanoiTime } from './time';
 
-export type WeekendMode = 'auto' | 'home' | 'cafe';
+export const WEEKEND_MODES = ['auto', 'home', 'cafe', 'badminton', 'lake', 'beer', 'que'] as const;
+export type WeekendMode = (typeof WEEKEND_MODES)[number];
 
 export interface Segment {
   /** Giây trong ngày. */
@@ -63,8 +68,14 @@ const PLAN_WEEKDAY = toSegments(WEEKDAY);
 const PLAN_HOME = toSegments(WEEKEND_HOME);
 const PLAN_CAFE_AM = toSegments(WEEKEND_CAFE_AM);
 const PLAN_CAFE_PM = toSegments(WEEKEND_CAFE_PM);
+/** Thay buổi sáng (trước bữa trưa) bằng buổi cầu lông. */
+const withCourt = (plan: Segment[]) => [...toSegments(MORNING_COURT), ...plan.filter((s) => s.start >= hm('12:00'))];
+const PLAN_COURT = withCourt(PLAN_HOME);
+const PLAN_COURT_CAFE = withCourt(PLAN_CAFE_PM);
 
 const MIN = 60;
+/** Đêm giao thừa ở phòng trọ: từ giờ này nằm xem phim chờ pháo hoa. */
+const NEW_YEAR_FILM = hm('22:40');
 
 function make(start: number, end: number, activity: Activity, from?: Spot, to?: Spot): Segment {
   return { start, end, activity, scene: ACT_META[activity].scene, from, to };
@@ -85,7 +96,9 @@ function shift(plan: Segment[], i: number, by: number) {
 
 /** Từ lúc rảnh buổi tối tới giờ ngủ: code, đọc sách hoặc cả hai, rồi xem phim hay đọc sách trên giường. */
 function evening(day: number, from: number, bed: number, routine: Routine): Segment[] {
-  const last = bed - 30 * MIN + minutes(day, 211, -5, 5);
+  // Đêm giao thừa mà còn ở Hà Nội thì thức xem phim tới 00:00, phần sau nửa đêm nằm ở lịch ngày hôm sau.
+  const eve = isNewYearEve(day);
+  const last = eve ? NEW_YEAR_FILM : bed - 30 * MIN + minutes(day, 211, -5, 5);
   const out: Segment[] = [];
   // Còn ít thời gian (về muộn) thì chỉ đọc sách cho nhẹ đầu.
   const kind = last - from < 75 * MIN ? 'read' : routine.evening;
@@ -97,9 +110,31 @@ function evening(day: number, from: number, bed: number, routine: Routine): Segm
   }
   const start = out.length ? last : from;
   // Vừa đọc sách xong thì đổi sang xem phim.
-  const wind = routine.bedRead && out[out.length - 1]?.activity !== 'read' ? 'read' : 'movie';
+  const wind = !eve && routine.bedRead && out[out.length - 1]?.activity !== 'read' ? 'read' : 'movie';
+  if (eve) return [...out, make(start, DAY_S, wind)];
   out.push(make(start, bed, wind), make(bed, DAY_S, 'sleep'));
   return out;
+}
+
+/** Đi xe ra Hồ Gươm rồi về. Tối có pháo hoa thì xem hết màn bắn mới về. Trả về giờ về tới phòng. */
+function lakeTrip(day: number, from: number, plan: Segment[]): number {
+  const hop = NIGHT_OUT.lake.hop * MIN;
+  const [lo, hi] = NIGHT_OUT.lake.stay;
+  const show = nightShow(day);
+  const come = from + hop;
+  const leave = Math.max(come + minutes(day, 311, lo, hi), show ? show.start + FIREWORKS_SECONDS + minutes(day, 313, 6, 12) : 0);
+  plan.push(make(from, come, 'ride', 'home', 'lake'), make(come, leave, 'lakewalk'), make(leave, leave + hop, 'ride', 'lake', 'home'));
+  return leave + hop;
+}
+
+/** Đi bộ ra quán bia ăn tối với bạn rồi đi bộ về: đã uống thì không lái xe. */
+function beerTrip(day: number, from: number, plan: Segment[]): number {
+  const hop = NIGHT_OUT.beer.hop * MIN;
+  const [lo, hi] = NIGHT_OUT.beer.stay;
+  const come = from + hop;
+  const leave = come + minutes(day, 317, lo, hi);
+  plan.push(make(from, come, 'walk', 'home', 'beer'), make(come, leave, 'beer'), make(leave, leave + hop, 'walk', 'beer', 'home'));
+  return leave + hop;
 }
 
 function workday(day: number, routine: Routine): Segment[] {
@@ -136,6 +171,7 @@ function workday(day: number, routine: Routine): Segment[] {
       plan.push(make(t, (t += hop), 'ride', 'cafe', 'home'));
     }
   }
+  if (nightShow(day)) t = lakeTrip(day, t, plan);
   plan.push(...evening(day, t, bed, routine));
 
   // Sáng nay có nấu cơm: về rửa mặt trước, nấu và ăn, rồi mới tới các việc khác.
@@ -149,7 +185,7 @@ function workday(day: number, routine: Routine): Segment[] {
   return plan;
 }
 
-function dayOff(day: number, base: Segment[], routine: Routine): Segment[] {
+function dayOff(day: number, base: Segment[], routine: Routine, night: 'lake' | 'beer' | null): Segment[] {
   const plan = base.map((s) => ({ ...s }));
   // Ngủ nướng thêm hoặc dậy sớm hơn một chút.
   plan[0].end = plan[1].start = plan[0].end + minutes(day, 283, -JITTER.dayOff, JITTER.dayOff);
@@ -159,9 +195,26 @@ function dayOff(day: number, base: Segment[], routine: Routine): Segment[] {
   const dinner = plan.map((s) => s.activity).lastIndexOf('cook');
   const bed = plan[plan.length - 1].start - minutes(day, 251, 0, JITTER.bed);
   shift(plan, dinner, minutes(day, 307, -JITTER.dayOff, JITTER.dayOff));
+  let t = plan[dinner].end;
   plan.length = dinner + 1;
-  plan.push(...evening(day, plan[dinner].end, bed, routine));
+  if (night === 'beer') t = beerTrip(day, plan.pop()!.start, plan);
+  else if (night === 'lake') t = lakeTrip(day, t, plan);
+  plan.push(...evening(day, t, bed, routine));
   return plan;
+}
+
+/** Chiều tối ngày từ quê lên lại phòng trọ: nghỉ một lát, nấu cơm, rồi buổi tối như thường. */
+function backInHanoi(day: number, from: number, routine: Routine): Segment[] {
+  const cook = Math.max(from, hm('18:30'));
+  const done = cook + hm('01:00');
+  const bed = hm('23:30') - minutes(day, 251, 0, JITTER.bed);
+  return [...(cook > from ? [make(from, cook, 'relax')] : []), make(cook, done, 'cook'), ...evening(day, done, bed, routine)];
+}
+
+/** Sang năm mới: 20 phút đầu ngày vẫn thức, ở quê thì đứng sân xem pháo hoa, ở phòng trọ thì xem phim. */
+function afterMidnight(plan: Segment[], atQue: boolean) {
+  plan[0].start = AFTER_MIDNIGHT;
+  plan.unshift(make(0, AFTER_MIDNIGHT, atQue ? 'giaothua' : 'movie'));
 }
 
 const cache = new Map<string, { plan: Segment[]; routine: Routine }>();
@@ -173,11 +226,21 @@ function dayInfo(dayIndex: number, mode: WeekendMode): { plan: Segment[]; routin
   if (!info) {
     const routine = routineOf(dayIndex);
     let plan: Segment[];
+    const trip = mode === 'auto' ? tripOf(dayIndex) : mode === 'que' && !work ? pretendTrip(dayIndex) : null;
     if (work) plan = workday(dayIndex, routine);
-    else {
-      const goCafe = mode === 'cafe' || (mode === 'auto' && hash2(dayIndex, 11) < CAFE_CHANCE);
-      plan = dayOff(dayIndex, !goCafe ? PLAN_HOME : hash2(dayIndex, 23) < 0.5 ? PLAN_CAFE_AM : PLAN_CAFE_PM, routine);
+    else if (trip) {
+      const away = queDay(dayIndex, trip);
+      plan = away.back === null ? away.plan : [...away.plan, ...backInHanoi(dayIndex, away.back, routine)];
+    } else {
+      const auto = mode === 'auto';
+      const goCafe = mode === 'cafe' || (auto && hash2(dayIndex, 11) < CAFE_CHANCE);
+      const court = mode === 'badminton' || (auto && badmintonOn(dayIndex));
+      // Sáng đã đi đánh cầu thì cà phê dời sang buổi chiều.
+      const base = court ? (goCafe ? PLAN_COURT_CAFE : PLAN_COURT) : !goCafe ? PLAN_HOME : hash2(dayIndex, 23) < 0.5 ? PLAN_CAFE_AM : PLAN_CAFE_PM;
+      const night = mode === 'lake' || mode === 'beer' ? mode : auto && !isNewYearEve(dayIndex) ? nightOf(dayIndex) : null;
+      plan = dayOff(dayIndex, base, routine, night);
     }
+    if (newYearKind(dayIndex)) afterMidnight(plan, trip !== null && dayIndex > trip.first);
     if (cache.size > 60) cache.clear();
     cache.set(key, (info = { plan, routine }));
   }
@@ -225,9 +288,9 @@ export function validatePlan(plan: Segment[]): string[] {
   for (let i = 0; i < plan.length; i++) {
     if (plan[i].end <= plan[i].start) errors.push(`Dòng ${i + 1}: giờ kết thúc phải sau giờ bắt đầu`);
     if (i > 0 && plan[i].start !== plan[i - 1].end) errors.push(`Dòng ${i + 1}: không nối tiếp dòng trước`);
-    if ((plan[i].activity === 'ride' || plan[i].activity === 'walk') && (!plan[i].from || !plan[i].to)) errors.push(`Dòng ${i + 1}: thiếu điểm đi/đến`);
+    if (['ride', 'walk', 'roadtrip'].includes(plan[i].activity) && (!plan[i].from || !plan[i].to)) errors.push(`Dòng ${i + 1}: thiếu điểm đi/đến`);
   }
   return errors;
 }
 
-export const ALL_PLANS = { PLAN_WEEKDAY, PLAN_HOME, PLAN_CAFE_AM, PLAN_CAFE_PM };
+export const ALL_PLANS = { PLAN_WEEKDAY, PLAN_HOME, PLAN_CAFE_AM, PLAN_CAFE_PM, PLAN_COURT, PLAN_COURT_CAFE };

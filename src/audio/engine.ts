@@ -1,9 +1,11 @@
 import { useApp } from '../core/clock';
 import { env } from '../core/env';
+import { burstsBetween, fireClock } from '../core/fireworks';
+import { thunderBetween } from '../core/lightning';
 import { stage } from '../core/stage';
 import type { Term, TermMood } from '../terminal/engine';
-import { computeMix, type Mix } from './mix';
-import { alarm, chain, clink, filter, gain, horn, jingle, keyClick, loop, meow, noiseBuffer, osc, passBy, type KeyKind } from './synth';
+import { cicadaSeason, computeMix, type Mix } from './mix';
+import { alarm, bark, boom, chain, clink, filter, gain, horn, jingle, keyClick, loop, meow, pluck, smack, noiseBuffer, osc, passBy, rustle, thunder, type KeyKind } from './synth';
 
 /**
  * Âm thanh nền tổng hợp bằng Web Audio, không dùng tệp âm thanh nào.
@@ -12,9 +14,11 @@ import { alarm, chain, clink, filter, gain, horn, jingle, keyClick, loop, meow, 
  * nên đổi cảnh là các lớp tự hoà vào nhau. Tiếng lẻ (còi, gõ phím, báo động…) đi qua nhánh `fx`.
  */
 
-const LAYERS = ['traffic', 'engine', 'rain', 'room', 'office', 'murmur', 'crickets', 'sizzle', 'purr'] as const;
+const LAYERS = ['traffic', 'engine', 'rain', 'room', 'office', 'murmur', 'crickets', 'cicadas', 'sizzle', 'purr'] as const;
 type Layer = (typeof LAYERS)[number];
 type Shot = 'horn' | 'pass' | 'clink' | 'meow';
+/** Tiếng lẻ gọi được từ ngoài. */
+export type Sound = 'horn' | 'beep' | 'pass' | 'alarm' | 'jingle' | 'meow' | 'bark' | 'clink' | 'rustle' | 'boom' | 'hit' | 'pluck' | KeyKind;
 
 /** Âm lượng riêng của từng lớp khi mức trộn bằng 1. */
 const LEVEL: Record<Layer, number> = {
@@ -25,6 +29,7 @@ const LEVEL: Record<Layer, number> = {
   office: 0.085,
   murmur: 0.32,
   crickets: 0.016,
+  cicadas: 0.1,
   sizzle: 0.15,
   purr: 0.1,
 };
@@ -36,6 +41,16 @@ const ALARM_LEVEL = 0.05;
 const JINGLE_LEVEL = 0.07;
 const MEOW_LEVEL = 0.09;
 const CLINK_LEVEL = 0.03;
+const BARK_LEVEL = 0.12;
+const RUSTLE_LEVEL = 0.1;
+const HIT_LEVEL = 0.12;
+const PLUCK_LEVEL = 0.05;
+/** Thang năm cung cho tiếng đàn đường phố. */
+const SCALE = [196, 220, 261.6, 293.7, 329.6, 392, 440, 523.3];
+const BOOM_LEVEL = 0.3;
+const THUNDER_LEVEL = 0.75;
+/** Tiếng nổ tới sau ánh sáng một chút vì pháo ở xa. */
+const BOOM_DELAY = 0.45;
 
 /** Bộ nén trên đường ra: chỉ chạm vào khi nhiều tiếng dồn lại, đóng vai trò chặn đỉnh. */
 const COMP_THRESHOLD = -14;
@@ -193,6 +208,22 @@ function build(Ctor: AudioContextCtor, debug: boolean): Graph {
     chain(osc(ctx, 'sine', freq), fast, slow, layers.crickets);
   }
 
+  // Ve sầu: nhiễu cao tần hẹp rung rất nhanh, cả dàn ran lên rồi lắng xuống.
+  const swell = gain(ctx, 0.6);
+  lfo(ctx, 0.09, 0.3, swell.gain);
+  lfo(ctx, 0.23, 0.1, swell.gain);
+  swell.connect(layers.cicadas);
+  const cicadas: [freq: number, trill: number][] = [
+    [4600, 92],
+    [5400, 118],
+    [6500, 74],
+  ];
+  for (const [freq, trill] of cicadas) {
+    const buzz = gain(ctx, 0.5);
+    lfo(ctx, trill, 0.5, buzz.gain);
+    chain(loop(ctx, white), filter(ctx, 'bandpass', freq, 14), gain(ctx, 3), buzz, swell);
+  }
+
   // Chảo rán: nhiễu cao tần, âm lượng nhảy lách tách theo một nguồn nhiễu phát thật chậm.
   const sizzle = gain(ctx, 0.5);
   chain(loop(ctx, white), filter(ctx, 'highpass', 1800, 0.7), filter(ctx, 'lowpass', 9000, 0.7), sizzle, layers.sizzle);
@@ -231,6 +262,9 @@ class AudioEngine {
   private taps = { key: 0, back: 0, enter: 0 };
   private mood: TermMood = 'normal';
   private nextKeyAt = 0;
+  private boomAt = 0;
+  private thunderAt = 0;
+  private note = 3;
   /** Mức trộn gần nhất và mức ép tay (chỉ dùng khi kiểm thử). */
   lastMix: Mix | null = null;
   override: Partial<Mix> | null = null;
@@ -338,8 +372,19 @@ class AudioEngine {
     });
   }
 
-  /** Phát thử một tiếng lẻ (chỉ dùng khi kiểm thử). */
-  fire(name: 'horn' | 'pass' | 'alarm' | 'jingle' | 'meow' | 'clink' | KeyKind): void {
+  /** Tiếng đáp lại khi người xem bấm vào cảnh. Chưa bật âm thanh thì im lặng. */
+  play(name: Sound): void {
+    if (!this.running) return;
+    try {
+      this.fire(name);
+      this.count(`tap:${name}`);
+    } catch (err) {
+      this.fail(err);
+    }
+  }
+
+  /** Phát ngay một tiếng lẻ. */
+  fire(name: Sound): void {
     const g = this.g;
     if (!g) return;
     const t = g.ctx.currentTime + 0.02;
@@ -349,6 +394,15 @@ class AudioEngine {
     else if (name === 'jingle') jingle(g.ctx, g.fx, t, JINGLE_LEVEL);
     else if (name === 'meow') meow(g.ctx, g.fx, t, MEOW_LEVEL);
     else if (name === 'clink') clink(g.ctx, g.fx, t, CLINK_LEVEL, 0);
+    else if (name === 'bark') bark(g.ctx, g.fx, t, BARK_LEVEL);
+    else if (name === 'rustle') rustle(g.ctx, g.fx, t, g.white, RUSTLE_LEVEL);
+    else if (name === 'hit') smack(g.ctx, g.fx, t, g.white, HIT_LEVEL * rnd(0.6, 1), rnd(-0.4, 0.4));
+    else if (name === 'pluck') {
+      // Đi lên đi xuống từng bậc cho ra giai điệu.
+      this.note = Math.max(0, Math.min(SCALE.length - 1, this.note + Math.round(rnd(-2.4, 2.4))));
+      pluck(g.ctx, g.fx, t, SCALE[this.note], PLUCK_LEVEL);
+    } else if (name === 'beep') [0, 0.2].forEach((dt) => horn(g.ctx, g.fx, t + dt, { freq: 480, dur: 0.1, level: HORN_LEVEL * 0.6, pan: 0, far: 0 }));
+    else if (name === 'boom') boom(g.ctx, g.fx, t, g.pink, { level: BOOM_LEVEL, pan: 0, muffled: false });
     else keyClick(g.ctx, g.fx, t, g.white, name, KEY_LEVEL);
   }
 
@@ -419,6 +473,10 @@ class AudioEngine {
         cooking: stage.flags.cooking,
         petting: stage.flags.petting,
         overview: app.overview,
+        fireworks: env.fireworks,
+        fire: stage.flags.que === 'boil',
+        storm: env.storm,
+        summer: cicadaSeason(env.doy),
       });
       const mix = this.override ? { ...computed, ...this.override } : computed;
       this.lastMix = mix;
@@ -462,6 +520,23 @@ class AudioEngine {
       clink(g.ctx, g.fx, t + 0.02, CLINK_LEVEL * rnd(0.5, 1), rnd(-0.7, 0.7));
       this.count('clink');
     }
+    const now = fireClock();
+    if (mix.booms > 0) {
+      // Quá một giây không cập nhật (vừa đổi thẻ) thì bỏ qua, không phát bù.
+      const n = now - this.boomAt < 1 ? Math.min(3, burstsBetween(this.boomAt, now)) : 0;
+      for (let i = 0; i < n; i++) {
+        boom(g.ctx, g.fx, t + BOOM_DELAY + i * 0.06, g.pink, { level: BOOM_LEVEL * mix.booms * rnd(0.6, 1), pan: rnd(-0.6, 0.6), muffled: mix.booms < 0.5 });
+        this.count('boom');
+      }
+    }
+    this.boomAt = now;
+    if (mix.thunder > 0 && now - this.thunderAt < 1) {
+      for (const s of thunderBetween(this.thunderAt, now)) {
+        thunder(g.ctx, g.fx, t + 0.02, g.pink, { level: THUNDER_LEVEL * mix.thunder, far: s.far, pan: s.side * 0.6, muffled: mix.thunder < 0.6 });
+        this.count('thunder');
+      }
+    }
+    this.thunderAt = now;
     if (this.due('meow', mix.meows, step, 0.12)) {
       meow(g.ctx, g.fx, t + 0.02, MEOW_LEVEL * rnd(0.7, 1));
       this.count('meow');

@@ -1,27 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
+import { useApp } from '../core/clock';
 import { audio } from './engine';
-
-const KEY = 'sound';
-
-function readChoice(): boolean {
-  try {
-    return window.localStorage.getItem(KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-function saveChoice(on: boolean): void {
-  try {
-    window.localStorage.setItem(KEY, on ? '1' : '0');
-  } catch {
-    // Không lưu được thì thôi, lựa chọn vẫn có hiệu lực trong phiên này.
-  }
-}
+import { toggleSound } from './sound';
 
 /** Nút bật / tắt âm thanh nền. Mặc định tắt; tự lo việc khởi động và dừng bộ máy âm thanh. */
 export function SoundToggle() {
-  const [on, setOn] = useState(() => audio.supported && readChoice());
+  const on = useApp((s) => s.sound) && audio.supported;
   const button = useRef<HTMLButtonElement>(null);
 
   // Lần trước đã bật: trình duyệt vẫn đòi một thao tác của người dùng rồi mới cho phát,
@@ -45,17 +29,9 @@ export function SoundToggle() {
 
   useEffect(() => () => audio.stop(), []);
 
-  const toggle = () => {
-    const next = !on;
-    setOn(next);
-    saveChoice(next);
-    if (next) audio.start();
-    else audio.stop();
-  };
-
   const label = !audio.supported ? 'Trình duyệt không hỗ trợ âm thanh' : on ? 'Tắt âm thanh' : 'Bật âm thanh';
   return (
-    <button ref={button} type="button" className={`btn btn-icon ${on ? 'btn-on' : ''}`} onClick={toggle} disabled={!audio.supported} title={label} aria-label={label} aria-pressed={on}>
+    <button ref={button} type="button" className={`btn btn-icon ${on ? 'btn-on' : ''}`} onClick={toggleSound} disabled={!audio.supported} title={label} aria-label={label} aria-pressed={on}>
       {on ? '🔊' : '🔇'}
     </button>
   );

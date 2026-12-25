@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { NPC_LOOKS, makeCtl } from '../character/Character';
 import { env } from '../core/env';
 import { Ball, Box, Cyl, RBox } from '../toon/toon';
+import { Tap } from './Tap';
 import { CeilingLamp, Npc, O, Plant, Poster, Shell, WallClock, WindowPane, floorTex, type CamDef, type SpotDef } from './common';
 
 const W = 8.6;
@@ -68,10 +69,12 @@ function Rack({ x, z }: { x: number; z: number }) {
           <Box a={[2.0, 0.06, 0.42]} p={[0, y, 0]} c="#9aa1ab" />
           {[-0.7, -0.23, 0.23, 0.7].map((px, i) => (
             <group key={px} position={[px, y + 0.12, 0]}>
-              <Cyl a={[0.025, 0.025, 0.3]} r={[Math.PI / 2, 0, 0]} c="#b0b6c0" />
-              {[-0.14, 0.14].map((pz) => (
-                <Cyl key={pz} a={[0.07 + 0.012 * i, 0.07 + 0.012 * i, 0.07]} p={[0, 0, pz]} r={[Math.PI / 2, 0, 0]} c={row ? '#f94f8a' : '#3d9bff'} o={0.012} />
-              ))}
+              <Tap hit={{ a: [0.26, 0.26, 0.42] }} sound="clink" motion="hop" lines={[`${(row * 4 + i + 1) * 2} kg 💪`]} lift={0.4}>
+                <Cyl a={[0.025, 0.025, 0.3]} r={[Math.PI / 2, 0, 0]} c="#b0b6c0" />
+                {[-0.14, 0.14].map((pz) => (
+                  <Cyl key={pz} a={[0.07 + 0.012 * i, 0.07 + 0.012 * i, 0.07]} p={[0, 0, pz]} r={[Math.PI / 2, 0, 0]} c={row ? '#f94f8a' : '#3d9bff'} o={0.012} />
+                ))}
+              </Tap>
             </group>
           ))}
         </group>
@@ -113,11 +116,11 @@ export function GymSet() {
 
       <Treadmill x={-3.0} z={-1.6} />
       <Treadmill x={-1.95} z={-1.6} />
-      <Npc look={NPC_LOOKS[1]} ctl={npc[0]} p={[-1.95, 0.2, -1.6]} />
+      <Npc look={NPC_LOOKS[1]} ctl={npc[0]} p={[-1.95, 0.2, -1.6]} lines={['Còn 2 km nữa!', 'Phù… chào bạn 😮‍💨']} />
 
       <Rack x={0.9} z={-2.55} />
       <Bench x={1.9} z={0.9} />
-      <Npc look={NPC_LOOKS[5]} ctl={npc[1]} p={[3.5, 0, 0.1]} ry={-0.5} />
+      <Npc look={NPC_LOOKS[5]} ctl={npc[1]} p={[3.5, 0, 0.1]} ry={-0.5} lines={['Đỡ mình hiệp cuối nhé?', 'Hôm nay ngày tay 💪']} />
 
       {/* Thảm giãn cơ, bóng tập, bình nước */}
       <RBox a={[1.0, 0.05, 1.6, 0.02]} p={[-2.5, 0.025, 1.6]} r={[0, 0.6, 0]} c="#57cc99" />

@@ -2,7 +2,8 @@
 
 Trang web 3D phong cách hoạt hình mô phỏng một ngày của tôi, chạy theo giờ thật ở múi giờ UTC+7.
 Mở trang lúc nào thì nhân vật đang làm đúng việc của giờ đó: ngủ, đi xe máy đi làm, gõ terminal ở
-văn phòng, ăn phở và uống trà đá buổi trưa, về phòng code tiếp, cuối tuần ngồi cà phê.
+văn phòng, ăn phở và uống trà đá buổi trưa, về phòng code tiếp. Cuối tuần thì ngồi cà phê, đánh cầu
+lông, dạo phố đi bộ Hồ Gươm hay ra quán bia với bạn; Tết thì chạy xe máy về quê gói bánh chưng.
 
 **Xem trực tiếp: https://quangthieu.pages.dev/**
 
@@ -21,6 +22,14 @@ văn phòng, ăn phở và uống trà đá buổi trưa, về phòng code tiế
     <td width="50%"><img src="docs/screenshots/tet.jpg" alt="Phòng trọ có cành đào và bánh chưng, nhân vật ngồi code buổi tối" /><br />Buổi tối ở phòng trọ, dịp Tết</td>
     <td width="50%"><img src="docs/screenshots/noel.jpg" alt="Quán cà phê có cây thông, nhân vật đội mũ ông già Noel" /><br />Cà phê tối với bạn, đêm Noel</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/ho-guom.jpg" alt="Nhân vật đứng bên Hồ Gươm xem pháo hoa, cờ đỏ treo trên cột đèn" /><br />Xem pháo hoa bên Hồ Gươm</td>
+    <td width="50%"><img src="docs/screenshots/que.jpg" alt="Sân nhà ở quê ngày Tết có cành đào, cây quất, cả nhà ngồi uống trà" /><br />Về quê ăn Tết</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/bia-hoi.jpg" alt="Nhóm bạn ngồi bàn thấp trước quán bia, treo đèn ông sao" /><br />Bia hơi với bạn, mùa Trung Thu</td>
+    <td width="50%"><img src="docs/screenshots/suong-mu.jpg" alt="Đường phố buổi sáng chìm trong sương mù" /><br />Sáng sương mù trên đường đi làm</td>
+  </tr>
 </table>
 
 ## Chạy
@@ -38,8 +47,11 @@ pnpm build      # kiểm tra kiểu + build ra thư mục dist/
 |---|---|
 | Tên, màu áo, màu xe, biển số, khu đặt phòng trọ / văn phòng / quán cà phê, đường đi làm | `src/config/me.ts` |
 | Khung giờ từng hoạt động, ngày thường và cuối tuần | `src/config/schedule.ts` |
+| Xác suất cà phê, cầu lông, Hồ Gươm, quán bia vào ngày nghỉ; tháng nào ăn lẩu | `CAFE_CHANCE`, `BADMINTON_CHANCE`, `LAKE_CHANCE`, `BEER_CHANCE`, `HOTPOT_MONTHS` trong `src/config/schedule.ts` |
+| Lịch về quê hai dịp Tết, hoặc tắt hẳn (`enabled: false`) | `QUE` trong `src/config/schedule.ts`; tên quê ở `me.ts` |
 | Những thứ đổi theo ngày: bài tập, món ăn, cơm hộp hay ăn ngoài, buổi tối, tăng ca | `src/config/routine.ts` |
 | Lệnh gõ trong terminal và các sự cố | `src/terminal/scripts.ts` |
+| Câu trả lời khi bấm vào nhân vật | `src/core/reactions.ts` |
 | Câu thoại, dáng và chỗ đứng theo từng hoạt động | `src/director/script.ts` |
 
 Các khu có thể chọn (khoá `home`, `office`, `cafe` trong `me.ts`): `cau_giay`, `ba_dinh`, `dong_da`,
@@ -54,9 +66,10 @@ Thêm tham số vào địa chỉ trang:
 |---|---|
 | `?t=2026-12-25T09:15` | Nhảy tới thời điểm đó (giờ Hà Nội). Cũng nhận `?t=09:15` cho hôm nay. |
 | `&speed=60` | Tua nhanh (tối đa 3600 lần). |
-| `&weekend=cafe` hoặc `home` | Ép cuối tuần đi cà phê hoặc ở nhà. |
+| `&weekend=cafe` | Ép ngày nghỉ làm một việc: `home`, `cafe`, `badminton`, `lake`, `beer`, `que`, hoặc `auto`. |
 | `&rain=1` | Ép trời mưa (`0` là tạnh). |
-| `&season=noel`, `tet`, `none` | Ép bật hoặc tắt trang trí theo mùa. |
+| `&weather=fog` | Ép thời tiết: `fog` (sương mù), `storm` (giông sét), `heat` (nắng nóng), `clear` (trời quang). |
+| `&season=noel` | Ép trang trí theo mùa: `noel`, `tet`, `trungthu`, `cohoa`, hoặc `none` để tắt. |
 | `&nvim=ts` | Mở ngay một buổi code trong neovim: `ts`, `tsx`, `py`, `go`, `codex`, `exporter`, `yaml`, `md`. |
 
 Trên giao diện: bấm vào thanh thời gian để nhảy giờ, nút tốc độ để tua, "Bây giờ" để về giờ thật,
@@ -64,20 +77,33 @@ Trên giao diện: bấm vào thanh thời gian để nhảy giờ, nút tốc �
 Kéo chuột để xoay camera, cuộn để phóng to thu nhỏ. Trên điện thoại: kéo một ngón để xoay, chụm hai
 ngón để phóng to thu nhỏ, nút ⚙️ mở bảng tốc độ và lựa chọn ngày nghỉ.
 
+Bấm vào đồ vật và người trong cảnh thì có phản ứng: nhân vật vẫy tay trả lời, mèo kêu, đèn bật tắt,
+xe bấm còi, màn hình mở terminal.
+
+Phím tắt: `←` `→` hoạt động trước / sau, `1`–`4` tốc độ, `N` bây giờ, `M` bản đồ, `T` terminal,
+`S` âm thanh, `H` ẩn giao diện, `?` bảng trợ giúp.
+
 Bấm nút 🔇 ở góc trên bên phải để bật âm thanh nền: tiếng xe cộ và còi ngoài phố, tiếng máy xe khi đi
 đường, tiếng mưa, tiếng gõ phím, chuông báo khi có sự cố, tiếng rì rầm ở quán cà phê, tiếng dế ban
-đêm. Toàn bộ được tổng hợp bằng Web Audio, không dùng tệp âm thanh; mặc định tắt và trang nhớ lựa
+đêm, tiếng ve mùa hè, tiếng sấm và pháo hoa. Toàn bộ được tổng hợp bằng Web Audio, không dùng tệp âm thanh; mặc định tắt và trang nhớ lựa
 chọn cho lần sau.
 
 ## Ghi chú
 
 - Thời tiết thật lấy từ Open-Meteo, chỉ gửi toạ độ chung của Hà Nội. Tắt bằng `liveWeather: false`
-  trong `me.ts`; khi tắt hoặc mất mạng thì mưa nắng được mô phỏng theo ngày.
+  trong `me.ts`; khi tắt hoặc mất mạng thì thời tiết được mô phỏng theo ngày: sương mù sáng tháng
+  12–4, giông chiều tối tháng 5–9, có đợt nắng nóng mùa hè.
+- Sét cách nhau ít nhất 8 giây và mỗi lần nháy tối đa hai cái; máy bật "giảm chuyển động" thì sét và
+  pháo hoa chỉ sáng nhẹ.
+- Hai dịp Tết trang hiển thị công khai là nhân vật đã về quê, tức là phòng trọ đang vắng. Ngại thì đặt
+  `QUE.enabled` thành `false`.
 - Nhân vật, xe máy, nội thất và nhà phố dựng bằng code. Một số cây, đài phun nước, nhà nhỏ trong
   công viên và xe bán tải dùng model của Kenney, xem `public/models/CREDITS.md`.
 - Trang trí theo mùa tự bật theo ngày mô phỏng: Noel (1–26/12) có cây thông, dây đèn, mũ ông già
   Noel; Tết Nguyên đán (7 ngày trước đến 7 ngày sau mùng 1, theo bảng 2025–2035 trong
-  `src/core/season.ts`) có đào, quất, đèn lồng, cờ đỏ sao vàng và pháo hoa trên Hồ Gươm lúc giao thừa.
+  `src/core/season.ts`) có đào, quất, đèn lồng, cờ đỏ sao vàng; Trung Thu (7 ngày
+  trước đến hết rằm tháng 8) có đèn ông sao và bánh nướng; cờ hoa vào 29/4–1/5, 30/8–3/9 và 9–10/10.
+- Pháo hoa bắn 15 phút: lúc 00:00 ngày 1/1 và mùng 1 Tết, lúc 21:00 các ngày 30/4, 2/9 và 10/10.
 
 ## Triển khai
 

@@ -1,11 +1,24 @@
 import { ME } from '../config/me';
-import { hash2 } from './rng';
+import { hash2, smoothstep } from './rng';
 import { hanoi } from './time';
+
+export interface Weather {
+  /** Cường độ mưa, sương mù và giông, 0 – 1. */
+  rain: number;
+  fog: number;
+  storm: number;
+  temp: number;
+}
+
+/** Từ bấy nhiêu độ thì tính là nắng nóng. */
+export const HEAT_TEMP = 35;
 
 /** Thời tiết thật của Hà Nội (nếu lấy được). Chỉ gửi toạ độ chung của thành phố. */
 export const live = {
   ok: false,
   rain: 0,
+  fog: 0,
+  storm: 0,
   temp: null as number | null,
   fetchedAt: 0,
 };
@@ -14,6 +27,15 @@ const URL =
   'https://api.open-meteo.com/v1/forecast?latitude=21.03&longitude=105.85&current=temperature_2m,precipitation,weather_code&timezone=Asia%2FBangkok';
 
 const RAIN_CODES = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99]);
+const FOG_CODES = new Set([45, 48]);
+const STORM_CODES = new Set([95, 96, 99]);
+
+/** Đổi mã thời tiết WMO và lượng mưa (mm) sang mức của cảnh. */
+export function fromCode(code: number, precipitation: number): Omit<Weather, 'temp'> {
+  const storm = STORM_CODES.has(code) ? 1 : 0;
+  const raining = precipitation > 0.05 || RAIN_CODES.has(code);
+  return { rain: raining ? Math.min(1, Math.max(storm ? 0.75 : 0.4, precipitation / 3)) : 0, fog: FOG_CODES.has(code) ? 1 : 0, storm };
+}
 
 export async function fetchWeather(): Promise<void> {
   if (!ME.liveWeather) return;
@@ -25,9 +47,7 @@ export async function fetchWeather(): Promise<void> {
     };
     const c = json.current;
     if (!c) return;
-    const precipitation = c.precipitation ?? 0;
-    const raining = precipitation > 0.05 || RAIN_CODES.has(c.weather_code ?? -1);
-    live.rain = raining ? Math.min(1, Math.max(0.4, precipitation / 3)) : 0;
+    Object.assign(live, fromCode(c.weather_code ?? -1, c.precipitation ?? 0));
     live.temp = typeof c.temperature_2m === 'number' ? c.temperature_2m : null;
     live.ok = true;
     live.fetchedAt = Date.now();
@@ -50,22 +70,61 @@ export function simulatedTemp(ms: number): number {
   const t = hanoi(ms);
   const season = 23.5 + 6.5 * Math.sin((2 * Math.PI * (t.doy - 115)) / 365);
   const daily = 3.2 * Math.sin((2 * Math.PI * (t.secOfDay / 3600 - 9)) / 24);
-  return Math.round((season + daily + (hash2(t.dayIndex, 3) - 0.5) * 3) * 10) / 10;
+  // Đợt nắng nóng mùa hè kéo dài vài ngày, chỉ gắt vào ban ngày.
+  const heatwave = t.month >= 5 && t.month <= 8 && hash2(Math.floor(t.dayIndex / 4), 9) < 0.35 ? 4.5 * Math.max(0, daily / 3.2) : 0;
+  return Math.round((season + daily + heatwave + (hash2(t.dayIndex, 3) - 0.5) * 3) * 10) / 10;
 }
 
-/** Ép trời mưa hoặc tạnh qua URL để xem thử: `?rain=1` (mưa to), `?rain=0.5`, `?rain=0` (tạnh). */
-const forcedRain = (() => {
-  if (typeof window === 'undefined') return null;
-  const v = new URLSearchParams(window.location.search).get('rain');
-  if (v === null || v === '') return null;
+/** Sương mù mô phỏng: khoảng 1/3 số sáng tháng 12 – 4, dày nhất lúc 4 – 7 giờ, tan dần trước 10 giờ. */
+export function simulatedFog(ms: number): number {
+  const t = hanoi(ms);
+  if ((t.month > 4 && t.month < 12) || hash2(t.dayIndex, 17) > 0.33) return 0;
+  const h = t.secOfDay / 3600;
+  return smoothstep(2, 4, h) * (1 - smoothstep(7, 9.5, h)) * (0.65 + 0.35 * hash2(t.dayIndex, 18));
+}
+
+/** Giông mô phỏng: khoảng 1/4 số ngày tháng 5 – 9, bắt đầu từ 14 đến 19 giờ, kéo dài chừng một tiếng rưỡi. */
+export function simulatedStorm(ms: number): number {
+  const t = hanoi(ms);
+  if (t.month < 5 || t.month > 9 || hash2(t.dayIndex, 19) > 0.26) return 0;
+  const from = 14 + 5 * hash2(t.dayIndex, 20);
+  const h = t.secOfDay / 3600;
+  return h >= from && h < from + 1.5 ? 1 : 0;
+}
+
+export function simulated(ms: number): Weather {
+  const storm = simulatedStorm(ms);
+  return { rain: storm ? 0.9 : simulatedRain(ms), fog: simulatedFog(ms), storm, temp: simulatedTemp(ms) };
+}
+
+const FORCED: Record<string, Partial<Weather>> = {
+  fog: { rain: 0, fog: 1, storm: 0 },
+  storm: { rain: 0.9, fog: 0, storm: 1 },
+  heat: { rain: 0, fog: 0, storm: 0, temp: 38 },
+  clear: { rain: 0, fog: 0, storm: 0 },
+};
+
+/**
+ * Ép thời tiết qua URL để xem thử: `?weather=fog|storm|heat|clear`, và `?rain=1` (mưa to), `?rain=0.5`, `?rain=0` (tạnh).
+ * Có cả hai thì `rain` quyết định lượng mưa.
+ */
+export function parseForced(search: string): Partial<Weather> {
+  const q = new URLSearchParams(search);
+  const out = { ...FORCED[q.get('weather')?.trim().toLowerCase() ?? ''] };
+  const v = q.get('rain');
   const n = Number(v);
-  return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null;
-})();
+  if (v !== null && v !== '' && Number.isFinite(n)) {
+    out.rain = Math.min(1, Math.max(0, n));
+    if (out.rain === 0) out.storm = 0;
+  }
+  return out;
+}
+
+const forced = typeof window === 'undefined' ? {} : parseForced(window.location.search);
 
 /** Thời tiết tại thời điểm mô phỏng. `isLive` = đang chạy đúng giờ thật. */
-export function weatherAt(ms: number, isLive: boolean): { rain: number; temp: number } {
-  const real = isLive && live.ok;
-  const rain = forcedRain ?? (real ? live.rain : simulatedRain(ms));
-  const temp = real ? (live.temp ?? simulatedTemp(ms)) : simulatedTemp(ms);
-  return { rain, temp };
+export function weatherAt(ms: number, isLive: boolean): Weather {
+  const w = simulated(ms);
+  const real = isLive && live.ok ? { rain: live.rain, fog: live.fog, storm: live.storm, temp: live.temp ?? w.temp } : w;
+  return { ...real, ...forced };
 }

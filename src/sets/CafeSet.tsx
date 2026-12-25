@@ -139,7 +139,7 @@ export function CafeSet() {
       </group>
       <group ref={friend} visible={false}>
         <CafeChair x={-2.2} z={0.5} ry={-Math.PI / 2} c="#ff9f6e" />
-        <Npc look={NPC_LOOKS[1]} ctl={npc[3]} p={[-2.2, 0, 0.5]} ry={-Math.PI / 2} />
+        <Npc look={NPC_LOOKS[1]} ctl={npc[3]} p={[-2.2, 0, 0.5]} ry={-Math.PI / 2} lines={['Lâu lắm mới gặp nhau!', 'Kể nốt chuyện hôm trước đi']} />
       </group>
       <group position={[-2.85, 0.76, 0.98]}>
         <Cyl a={[0.055, 0.045, 0.14]} p={[0, 0.07, 0]} c="#b5651d" opacity={0.85} o={0.012} />
@@ -153,8 +153,8 @@ export function CafeSet() {
       <Table x={-0.2} z={1.3} />
       <CafeChair x={-0.95} z={1.3} ry={Math.PI / 2} c="#ff9f6e" />
       <CafeChair x={0.55} z={1.3} ry={-Math.PI / 2} c="#ff9f6e" />
-      <Npc look={NPC_LOOKS[5]} ctl={npc[1]} p={[-0.95, 0, 1.3]} ry={Math.PI / 2} />
-      <Npc look={NPC_LOOKS[4]} ctl={npc[2]} p={[0.55, 0, 1.3]} ry={-Math.PI / 2} />
+      <Npc look={NPC_LOOKS[5]} ctl={npc[1]} p={[-0.95, 0, 1.3]} ry={Math.PI / 2} lines={['Quán này bánh ngon lắm 🍰', 'Bọn mình ngồi đây hơi lâu rồi']} />
+      <Npc look={NPC_LOOKS[4]} ctl={npc[2]} p={[0.55, 0, 1.3]} ry={-Math.PI / 2} lines={['Cho xin mật khẩu wifi?', 'Chụp hộ mình tấm ảnh 📸']} />
       <Mug p={[-0.3, 0.76, 1.2]} c="#ffd166" />
       <Table x={2.6} z={2.2} />
       <CafeChair x={2.6} z={1.45} ry={0} c="#7fb69b" />
@@ -174,7 +174,7 @@ export function CafeSet() {
       <Ball a={0.09} p={[3.25, 1.15, -1.8]} s={[1, 0.6, 1]} c="#ffd6a5" />
       <Ball a={0.08} p={[3.45, 1.15, -1.9]} s={[1, 0.7, 1]} c="#ff8fab" />
       <RBox a={[0.3, 0.24, 0.04, 0.02]} p={[2.25, 1.2, -1.6]} r={[-0.3, 0, 0]} c="#2c2f3a" o={0.012} />
-      <Npc look={NPC_LOOKS[3]} ctl={npc[0]} p={[2.2, 0, -2.62]} />
+      <Npc look={NPC_LOOKS[3]} ctl={npc[0]} p={[2.2, 0, -2.62]} lines={['Bạn uống gì ạ? ☕', 'Bạc xỉu hôm nay ngon lắm!', 'Mật khẩu wifi ghi trên bảng ạ']} />
 
       {/* Tường sau: menu, biển hiệu, kệ */}
       <Poster p={[2.6, 2.3, -3.08]} size={[1.9, 1.5]} frame="#8d6e63" draw={MENU} px={320} />

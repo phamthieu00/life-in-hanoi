@@ -13,6 +13,12 @@ export const ME = {
   office: 'hai_ba_trung',
   cafe: 'tay_ho',
   gym: 'gym_thanh_xuan',
+  /** Sân cầu lông sáng Chủ nhật, phố đi bộ, quán bia (gần phòng trọ để đi bộ được). */
+  court: 'cau_giay',
+  lake: 'ho_guom_tay_nam',
+  beer: 'bia_thanh_xuan',
+  /** Quê: chỉ là tên hiển thị, không có trên bản đồ. Lịch về quê nằm ở QUE trong schedule.ts. */
+  que: 'Ninh Bình',
 
   /**
    * Các điểm đi qua trên đường đi làm (đi vòng ngắm cảnh cho đủ 20 phút).

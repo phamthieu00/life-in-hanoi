@@ -4,9 +4,11 @@ import { ME } from '../config/me';
 import type { Dish, GymFocus } from '../config/routine';
 import type { Scene, Spot } from '../config/schedule';
 import { hash2 } from '../core/rng';
-import { morningChores, type Chore } from '../core/routine';
+import { isHotpot, morningChores, type Chore } from '../core/routine';
+import { isNewYearEve, newYearKind, tripOf } from '../core/que';
 import type { Resolved } from '../core/schedule';
-import { activeSeason, type Season } from '../core/season';
+import { activeSeason, fireworksAt, nightShow, type Season } from '../core/season';
+import type { QueMode } from '../core/stage';
 import type { Ctx } from '../terminal/scripts';
 import { PLACES } from '../world/roadGraph';
 
@@ -25,6 +27,12 @@ export interface Flags {
   bento: boolean;
   /** Có bạn ngồi cùng ở quán cà phê. */
   friend: boolean;
+  /** Cả nhà ở quê đang làm gì. */
+  que: QueMode;
+  /** Trận cầu lông đang diễn ra (nếu không thì cả nhóm nghỉ). */
+  rally: boolean;
+  /** Cả bàn đang nâng cốc. */
+  toast: boolean;
 }
 
 export const NO_FLAGS: Flags = {
@@ -38,6 +46,9 @@ export const NO_FLAGS: Flags = {
   packing: false,
   bento: false,
   friend: false,
+  que: '',
+  rally: false,
+  toast: false,
 };
 
 /** Nhân vật đang làm gì, ở đâu, trong dáng nào. Suy ra hoàn toàn từ lịch và giờ. */
@@ -79,6 +90,10 @@ const SPOT_PLACE: Record<Spot, () => string> = {
   office: () => PLACES[ME.office]?.name ?? 'văn phòng',
   cafe: () => PLACES[ME.cafe]?.name ?? 'quán cà phê',
   gym: () => 'phòng gym',
+  que: () => ME.que,
+  court: () => 'sân cầu lông',
+  lake: () => 'Hồ Gươm',
+  beer: () => 'quán bia',
 };
 
 function atComputer(r: Resolved, scene: Scene, spot: string, term: Ctx, typingStatus: string, bubbles: string[], headphones: boolean): Beat {
@@ -186,7 +201,7 @@ function morningBeat(r: Resolved): Beat {
     return base('room', 'kitchen', 'drinkStand', 'Uống cốc nước, thay đồ tập', { prop: 'glass', bubbles: ['💪 Đi thôi'] });
   }
   const prev = r.plan[r.index - 1];
-  const afterGym = prev?.from === 'gym';
+  const afterGym = prev?.from === 'gym' || prev?.from === 'court';
   const wash = afterGym
     ? base('room', 'sink', 'brush', 'Rửa mặt cho tỉnh sau buổi tập', { prop: 'brush', mood: 'happy', bubbles: ['Tập xong khoẻ cả người'] })
     : base('room', 'sink', 'brush', 'Đánh răng rửa mặt', { prop: 'brush', bubbles: ['🪥'] });
@@ -250,6 +265,36 @@ const SEASON_BUBBLES: Record<Season, { any: string[]; by: Partial<Record<Resolve
       homecode: ['Khai bút đầu năm: git commit'],
       movie: ['🎬 Tết phải xem Táo quân'],
       relax: ['🌸 Ngắm cành đào cho thư thả'],
+      roadtrip: ['🚩 Cờ đỏ dọc đường đẹp ghê'],
+      quetea: ['🌸 Sân nhà có cành đào vẫn hơn'],
+    },
+  },
+  trungthu: {
+    any: ['🏮 Trung Thu vui vẻ', '🥮 Bánh nướng hay bánh dẻo?', '🌕 Trăng sáng ghê'],
+    by: {
+      morning: ['🥮 Sáng ra làm miếng bánh nướng'],
+      ride: ['🏮 Phố treo đầy đèn ông sao', 'Hàng Mã tối nay chắc tắc cứng'],
+      work: ['🥮 Công ty phát bánh Trung Thu rồi', 'Ai đổi nhân thập cẩm lấy đậu xanh không?'],
+      lunch: ['Tráng miệng bằng bánh dẻo nhé'],
+      cafe: ['☕ Bánh nướng hợp với cà phê phết'],
+      homecode: ['🌕 Ngắm trăng qua cửa sổ terminal'],
+      relax: ['🏮 Tự làm đèn ông sao khó phết'],
+      lakewalk: ['🏮 Bọn trẻ rước đèn vui quá', '🥁 Nghe thấy tiếng múa lân kìa'],
+      beer: ['🥮 Bia với bánh nướng, cũng lạ'],
+    },
+  },
+  cohoa: {
+    any: ['🚩 Phố treo cờ đẹp ghê', '🎉 Nghỉ lễ rồi!'],
+    by: {
+      morning: ['🚩 Sáng ngày lễ yên bình ghê'],
+      ride: ['🚩 Cờ đỏ rợp phố'],
+      work: ['Trước lễ đừng ai deploy nhé'],
+      lunch: ['Lễ mà quán vẫn đông'],
+      cafe: ['☕ Ngồi ngắm phố treo cờ'],
+      homecode: ['Nghỉ lễ thì code cho vui thôi'],
+      relax: ['🎉 Ngày lễ nằm nhà cũng thích'],
+      lakewalk: ['🎆 Tối nay có bắn pháo hoa không nhỉ?', '🚩 Bờ hồ hôm nay đẹp quá'],
+      beer: ['🍻 Mừng ngày lễ nào!'],
     },
   },
 };
@@ -269,6 +314,115 @@ function withSeason(r: Resolved, beat: Beat): Beat {
   return { ...beat, bubbles: [...beat.bubbles, ...extra] };
 }
 
+// ───────────────────────────── Về quê ─────────────────────────────
+
+const atQue = (spot: string, pose: PoseName, que: QueMode, status: string, extra: Partial<Beat> = {}): Beat => base('que', spot, pose, status, { mood: 'happy', ...extra, flags: { ...extra.flags, que } });
+
+/** Đêm nay là giao thừa Tết Nguyên đán (cơm tất niên, vớt bánh). */
+const isTetEve = (day: number) => newYearKind(day + 1) === 'am';
+
+function wrapBeat(r: Resolved): Beat {
+  const day = r.time.dayIndex;
+  const boil = (status: string, bubbles: string[]): Beat => {
+    const pose: PoseName = Math.floor(r.time.secOfDay / 90) % 3 === 0 ? 'drinkSit' : 'talk';
+    return atQue('fire', pose, 'boil', status, { prop: pose === 'drinkSit' ? 'cup' : 'none', bubbles });
+  };
+  if (isTetEve(day)) return boil('Vớt bánh chưng, treo lên cho ráo nước', ['Bánh năm nay vuông phết', '🌿 Thơm mùi lá dong']);
+  if (r.seg.start > 17 * 3600) return boil('Ngồi canh nồi bánh chưng', ['🔥 Thêm củi nào', 'Canh tới khuya đây', 'Khoai nướng chín chưa nhỉ?', 'Ấm thật']);
+  if (r.seg.start > 13 * 3600 && r.progress > 0.72) return boil('Xếp bánh vào nồi, nhóm lửa luộc', ['🔥 Lửa đều là được', 'Luộc mười tiếng cơ à']);
+  return atQue('mat', 'wrap', 'wrap', 'Gói bánh chưng với cả nhà', { mood: 'focus', bubbles: ['🌿 Gói cho vuông nào', 'Lạt buộc chặt tay chút', 'Cái này méo mất rồi', 'Thêm miếng thịt nữa nhé?'] });
+}
+
+function queMealBeat(r: Resolved): Beat {
+  const evening = r.seg.start > 15 * 3600;
+  const tatNien = evening && isTetEve(r.time.dayIndex);
+  const status = tatNien ? 'Ăn cơm tất niên' : 'Ăn cơm cùng gia đình';
+  if (r.progress < 0.62) return atQue('mat', 'eat', 'feast', status, { prop: 'chopsticks', mood: 'yum', bubbles: tatNien ? ['Năm nay đủ cả nhà rồi', '🥢 Nem rán bà làm là nhất'] : ['🍚 Cơm nhà là nhất', 'Con no rồi ạ', 'Gà nhà nuôi ngọt thịt ghê'] });
+  return atQue('mat', 'talk', 'feast', `${status}, ngồi nói chuyện`, { bubbles: ['Công việc con vẫn ổn ạ', '😂', 'Bao giờ có người yêu à? Dạ…'] });
+}
+
+function chucTetBeat(r: Resolved): Beat {
+  const morning = r.seg.start < 12 * 3600;
+  if (morning && r.progress < 0.2) return atQue('altar', 'offer', 'greet', 'Thắp hương cho ông bà tổ tiên', { mood: 'normal', bubbles: ['🙏'] });
+  if (morning && r.progress < 0.5) return atQue('greet', 'offer', 'greet', 'Chúc Tết và lì xì cả nhà', { prop: 'lixi', bubbles: ['🧧 Hay ăn chóng lớn nhé', 'Chúc ông bà mạnh khoẻ ạ'] });
+  const pose: PoseName = Math.floor(r.time.secOfDay / 70) % 2 ? 'drinkSit' : 'talk';
+  return atQue('tea', pose, 'greet', 'Tiếp họ hàng sang chúc Tết', { prop: pose === 'drinkSit' ? 'cup' : 'none', bubbles: ['Chúc mừng năm mới cả nhà', '🍬 Ăn miếng mứt đi', 'Năm nay lại thêm tuổi mới'] });
+}
+
+function queTeaBeat(r: Resolved): Beat {
+  const hour = r.time.secOfDay / 3600;
+  const slot = Math.floor(r.time.secOfDay / 900);
+  const h = hash2(r.time.dayIndex * 89 + slot, 19);
+  const festive = newYearKind(r.time.dayIndex) !== null;
+  if (h < 0.16) return atQue('dog', 'pet', 'tea', 'Chơi với con Vàng', { flags: { petting: true }, bubbles: ['🐶 Gâu', 'Nhớ tao không?'] });
+  if (h < 0.3 && hour > 6 && hour < 18) return atQue('gate', 'stand', 'tea', 'Đứng ngắm đồng và núi đá vôi', { bubbles: ['⛰️ Núi vẫn thế', 'Không khí khác hẳn trên phố', '🌾 Mùi lúa'] });
+  // Ở quê mấy ngày thì thể nào cũng có lúc mở máy.
+  if (h > 0.9 && !festive && hour > 8) return atComputer(r, 'que', 'tea', 'home', 'Mở laptop ngó hệ thống một chút', ['Ngó tí thôi', 'Wifi nhà hàng xóm khoẻ ghê', 'Vẫn chạy, đóng máy'], false);
+  const pose: PoseName = Math.floor(r.time.secOfDay / 60) % 3 === 0 ? 'talk' : 'drinkSit';
+  const status = hour < 9 ? 'Uống trà sáng ngoài sân' : hour > 18.5 ? 'Uống trà buổi tối, nghe chuyện làng' : 'Ngồi sân uống trà';
+  return atQue('tea', pose, 'tea', status, { prop: pose === 'drinkSit' ? 'cup' : 'none', bubbles: hour > 18.5 ? ['🍵', '✨ Ở quê nhiều sao thật', 'Tiếng dế nghe rõ ghê'] : ['🍵 Trà mạn đặc ghê', 'Không phải nghĩ gì cả', 'Yên bình thật'] });
+}
+
+function newYearBeat(r: Resolved): Beat {
+  const after = newYearKind(r.time.dayIndex) !== null && r.time.secOfDay < 3600;
+  if (after) return atQue('watch', 'watch', 'watch', 'Đứng sân xem pháo hoa cùng cả nhà', { bubbles: ['🎆 Chúc mừng năm mới!', 'Đẹp quá!', '✨'] });
+  if (r.remaining < 12 * 60) return atQue('watch', 'watch', 'watch', 'Ra sân chờ giao thừa', { bubbles: ['Sắp sang năm mới rồi', 'Đếm ngược thôi nào'] });
+  const pose: PoseName = Math.floor(r.time.secOfDay / 60) % 2 ? 'talk' : 'drinkSit';
+  return atQue('tea', pose, 'tea', isTetEve(r.time.dayIndex) ? 'Cúng giao thừa xong, ngồi chờ sang năm mới' : 'Ngồi chờ sang năm mới', { prop: pose === 'drinkSit' ? 'cup' : 'none', bubbles: ['Một năm nhanh thật', '🍵', 'Năm nay làm được bao nhiêu việc'] });
+}
+
+function roadBeat(r: Resolved): Beat {
+  const trip = tripOf(r.time.dayIndex);
+  const tet = trip?.kind === 'am';
+  return r.seg.to === 'que'
+    ? base('road', '', 'ride', `Về quê: ${SPOT_PLACE.home()} → ${ME.que}`, { mood: 'happy', bubbles: tet ? ['🌸 Cành đào không gãy là được', 'Về nhà ăn Tết thôi!', '🛵 Bíp bíp'] : ['Về nhà thôi!', '🛵 Bíp bíp', 'Sắp thấy núi rồi'] })
+    : base('road', '', 'ride', `Lên lại Hà Nội: ${ME.que} → ${SPOT_PLACE.home()}`, { bubbles: tet ? ['Mẹ gói cho cả bao tải đồ', 'Hết Tết thật rồi à', '🛵 Bíp bíp'] : ['Mai lại đi làm rồi', '🛵 Bíp bíp', 'Mẹ gói cho nhiều đồ quá'] });
+}
+
+// ───────────────────────────── Cuối tuần ─────────────────────────────
+
+function badmintonBeat(r: Resolved): Beat {
+  const play = (status: string, bubbles: string[]) => base('court', 'play', 'racket', status, { prop: 'racket', mood: 'happy', flags: { rally: true }, bubbles });
+  const rest = (status: string, bubbles: string[]) => base('court', 'bench', 'drinkSit', status, { prop: 'glass', mood: 'happy', bubbles });
+  return during(
+    [
+      [0.08, base('court', 'warm', 'stretch', 'Khởi động trước khi vào sân', { mood: 'happy', bubbles: ['Xoay cổ tay kỹ vào', 'Hôm nay phải gỡ!'] })],
+      [0.36, play('Đánh đôi, séc một', ['🏸 Của tôi!', 'Đẹp!', 'Lùi, lùi, lùi!'])],
+      [0.44, rest('Nghỉ giữa séc, uống nước', ['Phù…', 'Thua sát nút thôi'])],
+      [0.68, play('Đánh đôi, séc hai', ['Cầu cao này!', '🏸 Đập!', 'Ngoài sân rồi'])],
+      [0.76, rest('Nghỉ giữa séc, bàn chiến thuật', ['Đánh vào trái tay ấy', '💧'])],
+      [0.94, play('Séc quyết định', ['20 đều!', 'Điểm này quan trọng', '🏸 Lên lưới!'])],
+      [1, rest('Đánh xong, ngồi thở đã', ['Tuần sau phục thù', 'Mai đau tay cho xem'])],
+    ],
+    r.progress,
+  );
+}
+
+function lakeBeat(r: Resolved): Beat {
+  const { ms, dayIndex, secOfDay } = r.time;
+  const rail = (status: string, pose: PoseName, bubbles: string[]) => base('lake', 'rail', pose, status, { mood: 'happy', bubbles });
+  const now = fireworksAt(ms);
+  if (now) return rail('Xem pháo hoa bên Hồ Gươm', 'watch', [`🎆 ${now.greeting}`, 'Đẹp quá!', '✨']);
+  const show = nightShow(dayIndex);
+  if (show && secOfDay > show.start - 15 * 60 && secOfDay < show.start) return rail('Tìm chỗ đẹp chờ bắn pháo hoa', 'stand', ['Đông thật đấy', 'Sắp bắn rồi!']);
+  if (show && secOfDay >= show.start) return base('lake', 'stroll', 'walk', 'Theo dòng người ra về', { mood: 'happy', bubbles: ['Năm nay bắn đẹp thật', 'Đông kín cả phố'] });
+  const h = hash2(dayIndex * 101 + Math.floor(secOfDay / 480), 29);
+  if (h < 0.42) return base('lake', 'stroll', 'walk', 'Đi dạo quanh Hồ Gươm', { mood: 'happy', bubbles: ['Phố đi bộ đông vui ghê', 'Gió hồ mát thật', '🎈'] });
+  if (h < 0.64) return base('lake', 'bench', 'drinkSit', 'Ngồi ghế đá ăn kem', { prop: 'icecream', mood: 'yum', bubbles: ['🍦 Kem cốm là nhất', 'Mùa nào cũng ăn kem được'] });
+  if (h < 0.84) return base('lake', 'music', 'stand', 'Đứng nghe nhạc đường phố', { mood: 'happy', bubbles: ['🎵', 'Hát hay phết', 'Bài này quen quá'] });
+  return rail('Đứng ngắm Tháp Rùa', 'stand', ['Tháp Rùa lên đèn đẹp thật', 'Cụ rùa đâu rồi nhỉ? 🐢']);
+}
+
+function beerBeat(r: Resolved): Beat {
+  const hot = isHotpot(r.time.month);
+  const what = hot ? 'Ăn lẩu với bạn' : 'Uống bia hơi với bạn';
+  if (r.time.secOfDay % 26 < 4 && r.progress < 0.95) return base('beer', 'stool', 'toast', `${what}, cụng ly`, { prop: 'beer', mood: 'happy', flags: { toast: true }, bubbles: ['🍻 Dzô!'] });
+  const slot = Math.floor(r.time.secOfDay / 26) % 4;
+  if (slot === 0) return base('beer', 'stool', 'drinkSit', what, { prop: 'beer', mood: 'happy', bubbles: ['🍺', 'Mát!'] });
+  if (slot === 2) return base('beer', 'stool', 'eat', what, { prop: 'chopsticks', mood: 'yum', bubbles: hot ? ['🍲 Nhúng thêm rau đi', 'Nồi sôi rồi kìa'] : ['🥜 Thêm đĩa lạc nữa', 'Nem chua rán nóng quá'] });
+  return base('beer', 'stool', 'talk', what, { mood: 'happy', bubbles: ['Dạo này thế nào?', '😂', 'Hồi sinh viên vui thật', 'Tí nữa đi bộ về thôi'] });
+}
+
 export function beatFor(r: Resolved): Beat {
   return withSeason(r, baseBeat(r));
 }
@@ -277,11 +431,39 @@ function baseBeat(r: Resolved): Beat {
   const p = r.progress;
   switch (r.seg.activity) {
     case 'sleep':
+      if (r.seg.scene === 'que') return atQue('bed', 'sleep', 'sleep', 'Ngủ ở nhà ông bà', { mood: 'sleep', flags: { asleep: true }, bubbles: ['💤'] });
       return base('room', 'bed', 'sleep', 'Đang ngủ say', {
         mood: 'sleep',
         flags: { asleep: true },
         bubbles: ['💤'],
       });
+
+    case 'roadtrip':
+      return roadBeat(r);
+
+    case 'banhchung':
+      return wrapBeat(r);
+
+    case 'quemeal':
+      return queMealBeat(r);
+
+    case 'chuctet':
+      return chucTetBeat(r);
+
+    case 'quetea':
+      return queTeaBeat(r);
+
+    case 'giaothua':
+      return newYearBeat(r);
+
+    case 'badminton':
+      return badmintonBeat(r);
+
+    case 'lakewalk':
+      return lakeBeat(r);
+
+    case 'beer':
+      return beerBeat(r);
 
     case 'morning':
       return morningBeat(r);
@@ -290,6 +472,8 @@ function baseBeat(r: Resolved): Beat {
       return gymBeat(r);
 
     case 'walk':
+      if (r.seg.to === 'beer') return base('city', '', 'walk', 'Đi bộ ra quán bia gặp bạn', { mood: 'happy', bubbles: ['Có bia thì để xe ở nhà', '🍻 Chúng nó tới chưa nhỉ?'] });
+      if (r.seg.from === 'beer') return base('city', '', 'walk', 'Uống xong, đi bộ về phòng', { mood: 'happy', bubbles: ['Đi bộ cho tỉnh', 'Vui thật, tuần sau lại đi'] });
       return r.seg.to === 'gym'
         ? base('city', '', 'walk', 'Đi bộ ra phòng gym', { mood: 'happy', bubbles: ['Không khí sáng sớm thích thật', '💪 Đi tập thôi'] })
         : base('city', '', 'walk', 'Tập xong, đi bộ về phòng', { mood: 'happy', bubbles: ['Đói quá', 'Về tắm cái đã'] });
@@ -297,7 +481,7 @@ function baseBeat(r: Resolved): Beat {
     case 'ride': {
       const from = r.seg.from ?? 'home';
       const to = r.seg.to ?? 'office';
-      const label = to === 'office' ? 'Đi làm' : to === 'cafe' ? 'Đi cà phê' : 'Về phòng';
+      const label = to === 'office' ? 'Đi làm' : to === 'cafe' ? 'Đi cà phê' : to === 'court' ? 'Đi đánh cầu lông' : to === 'lake' ? 'Đi phố đi bộ' : 'Về phòng';
       const bubbles =
         to === 'office'
           ? ['Hy vọng không tắc đường', 'Hôm nay deploy gì nhỉ?', '🛵 Bíp bíp']
@@ -305,7 +489,13 @@ function baseBeat(r: Resolved): Beat {
             ? r.weekend
               ? ['Được nghỉ rồi!', '☕ Nâu đá thẳng tiến']
               : ['Tối nay đi gặp bạn chút', '🛵 Bíp bíp']
-            : from === 'cafe'
+            : to === 'court'
+              ? ['🏸 Hôm nay phải thắng', 'Sáng Chủ nhật đường vắng thật']
+              : to === 'lake'
+                ? [nightShow(r.time.dayIndex) ? '🎆 Đi xem pháo hoa thôi' : '🍦 Làm que kem đã', 'Gửi xe chỗ nào nhỉ?']
+                : from === 'court'
+                  ? ['Mồ hôi như tắm', 'Về tắm cái đã']
+                  : from === 'cafe' || from === 'lake'
               ? ['Về thôi!', 'Phố về đêm mát ghê']
               : ['Về thôi!', r.routine.eveningOut === 'dinner' ? 'No quá rồi' : 'Tối nay ăn gì nhỉ?', 'Mong là không ai gọi on-call'];
       return base('city', '', 'ride', `${label}: ${SPOT_PLACE[from]()} → ${SPOT_PLACE[to]()}`, { bubbles });
@@ -369,6 +559,8 @@ function baseBeat(r: Resolved): Beat {
     }
 
     case 'movie':
+      if (isNewYearEve(r.time.dayIndex)) return base('room', 'bedLounge', 'lounge', 'Xem phim chờ giao thừa', { mood: 'happy', flags: { lounging: true }, bubbles: ['🎬', 'Sắp sang năm mới rồi', 'Hết tập này là vừa'] });
+      if (newYearKind(r.time.dayIndex) && r.time.secOfDay < 3600) return base('room', 'window', 'watch', 'Đứng cửa sổ xem pháo hoa', { mood: 'happy', bubbles: ['🎆 Chúc mừng năm mới!', 'Sáng mai về quê thôi', '✨'] });
       return base('room', 'bedLounge', 'lounge', 'Nằm giường xem phim', { mood: 'happy', flags: { lounging: true }, bubbles: ['🎬', 'Một tập nữa thôi'] });
 
     case 'cafe':

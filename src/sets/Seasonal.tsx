@@ -5,12 +5,12 @@ import * as THREE from 'three';
 import { simNow } from '../core/clock';
 import { env } from '../core/env';
 import { mulberry32 } from '../core/rng';
-import { activeSeason, fireworksAt, type Season } from '../core/season';
+import { activeSeason, fireworksAt, flagText, type Firework, type Season } from '../core/season';
 import { Ball, Box, Cone, Cyl, G, INK, RBox, Torus, bake, newToon, vcMat, type BakePart, type V3 } from '../toon/toon';
 import { O, Poster } from './common';
 
 /**
- * Đồ trang trí theo mùa (Noel, Tết) cho các cảnh trong nhà và quán phở.
+ * Đồ trang trí theo mùa (Noel, Tết, Trung Thu, cờ hoa ngày lễ) cho các cảnh trong nhà và quán phở.
  * Mùa lấy từ ngày mô phỏng nên du hành thời gian tới đâu thì trang trí theo tới đó.
  */
 
@@ -28,13 +28,21 @@ export function useSeason(): Season | null {
   return season;
 }
 
-/** Đang là phút giao thừa (có bắn pháo hoa) theo giờ mô phỏng. */
-export function useFireworks(): boolean {
+/** Chữ trên băng rôn cờ hoa, đổi theo dịp. */
+export function useFlagText(): string {
+  const [text, setText] = useState(() => flagText(simNow()));
+  useFrame(() => setText(flagText(simNow())));
+  return text;
+}
+
+/** Dịp đang bắn pháo hoa theo giờ mô phỏng, null nếu không bắn. */
+export function useFireworks(): Firework | null {
   const [on, setOn] = useState(() => fireworksAt(simNow()));
   const shown = useRef(on);
   useFrame(() => {
     const now = fireworksAt(simNow());
-    if (now !== shown.current) {
+    // Mỗi lần hỏi có thể là một đối tượng mới: so theo dịp để khỏi vẽ lại liên tục.
+    if (now?.key !== shown.current?.key) {
       shown.current = now;
       setOn(now);
     }
@@ -48,6 +56,10 @@ const BULB_COLORS = ['#ff5964', '#ffd23f', '#5ce08a', '#58b8ff'];
 const bulbMats = BULB_COLORS.map((c) => newToon(c, { e: c, ei: 0.5 }));
 const starMat = newToon('#ffd23f', { e: '#ffb703', ei: 0.5 });
 const lanternMat = newToon('#e5262d', { e: '#ff2a1f', ei: 0.25 });
+/** Giấy bóng kính của đèn ông sao. */
+const PAPER = { red: ['#ff3b3b', '#ff2a1f'], yellow: ['#ffd23f', '#ffb703'], green: ['#4ddb7a', '#22c55e'], pink: ['#ff7ab8', '#ff4fa0'] } as const;
+export type PaperColor = keyof typeof PAPER;
+const paperMats = Object.fromEntries(Object.entries(PAPER).map(([k, [c, e]]) => [k, newToon(c, { e, ei: 0.3 })])) as Record<PaperColor, THREE.MeshToonMaterial>;
 
 /** Đặt một lần trong cảnh để đèn nháy chạy; đêm xuống thì sáng hơn. */
 export function SeasonGlow() {
@@ -61,6 +73,8 @@ export function SeasonGlow() {
     });
     starMat.emissiveIntensity = 0.45 + n * 0.5 + Math.sin(t * 3.3) * 0.08;
     lanternMat.emissiveIntensity = 0.22 + n * 0.6 + Math.sin(t * 1.7) * 0.04;
+    // Nến trong đèn ông sao lập loè nhẹ.
+    for (const m of Object.values(paperMats)) m.emissiveIntensity = 0.2 + n * 0.65 + Math.sin(t * 5.1) * Math.sin(t * 2.3) * 0.06;
   });
   return null;
 }
@@ -150,7 +164,8 @@ const treeLights = () =>
     }),
   );
 
-const starGeo = () =>
+/** Ngôi sao năm cánh bán kính 1, dày 0.3, mặt hướng ±z. */
+export const starGeo = () =>
   cachedGeo('star', () => {
     const shape = new THREE.Shape();
     for (let i = 0; i < 10; i++) {
@@ -614,6 +629,150 @@ const COUPLET_LEFT = ['AN', 'KHANG', 'THỊNH', 'VƯỢNG'];
 const COUPLET_RIGHT = ['VẠN', 'SỰ', 'NHƯ', 'Ý'];
 const NEW_YEAR = 'CHÚC MỪNG NĂM MỚI';
 
+// ───────────────────────────── Trung Thu ─────────────────────────────
+
+const ringPoint = (i: number, rad: number): V3 => {
+  const ang = Math.PI / 2 + (i * Math.PI) / 5;
+  return [Math.cos(ang) * rad, Math.sin(ang) * rad, 0];
+};
+
+/** Khung tre và vòng tua giấy của đèn ông sao bán kính 1. */
+const starFrame = () =>
+  cachedGeo('star-frame', () => {
+    const parts: BakePart[] = [{ g: new THREE.TorusGeometry(1.08, 0.035, 6, 36), c: '#e8c07a' }];
+    for (let i = 0; i < 10; i += 2) parts.push(stick(ringPoint(i, 0.1), ringPoint(i, 1.08), 0.025, '#e8c07a'));
+    // Tua giấy nhiều màu quanh vành.
+    const FRINGE = ['#ff5964', '#ffd23f', '#5ce08a', '#58b8ff'];
+    for (let i = 0; i < 28; i++) {
+      const ang = (i / 28) * Math.PI * 2;
+      parts.push({ g: G.box(0.07, 0.16, 0.02), c: FRINGE[i % FRINGE.length], p: [Math.cos(ang) * 1.17, Math.sin(ang) * 1.17, 0], r: [0, 0, ang - Math.PI / 2] });
+    }
+    return bake(parts);
+  });
+
+/** Đèn ông sao. Có `cord` thì `p` là điểm treo, không thì `p` là tâm đèn. Mặt hướng +z, `s` là bán kính. */
+export function StarLantern({ p, r, s = 0.3, color = 'red', cord, phase = 0 }: { p: V3; r?: V3; s?: number; color?: PaperColor; cord?: number; phase?: number }) {
+  const g = useRef<THREE.Group>(null);
+  useFrame((state) => {
+    if (cord === undefined) return;
+    g.current!.rotation.z = Math.sin(state.clock.elapsedTime * 1.1 + phase) * 0.06;
+    g.current!.rotation.y = Math.sin(state.clock.elapsedTime * 0.6 + phase) * 0.35;
+  });
+  const drop = cord === undefined ? 0 : cord + s * 1.24;
+  return (
+    <group position={p} rotation={r ?? [0, 0, 0]}>
+      <group ref={g}>
+        {cord !== undefined && <Cyl a={[0.006, 0.006, cord]} p={[0, -cord / 2, 0]} c="#2c2f3a" cast={false} />}
+        <group position={[0, -drop, 0]} scale={s}>
+          <mesh geometry={starGeo()} material={paperMats[color]} castShadow dispose={null}>
+            <Outlines thickness={0.05} color={INK} />
+          </mesh>
+          <Baked geo={starFrame()} cast={false} />
+          <Ball a={0.2} p={[0, 0, 0.2]} s={[1, 1, 0.5]} mat={paperMats[color === 'yellow' ? 'red' : 'yellow']} cast={false} />
+        </group>
+      </group>
+    </group>
+  );
+}
+
+const moonCake = (x: number, y: number, z: number, round: boolean, c = '#c9803f'): BakePart[] => [
+  round ? { g: G.cyl(0.062, 0.066, 0.05, 12), c, p: [x, y + 0.025, z] } : { g: G.box(0.115, 0.05, 0.115), c, p: [x, y + 0.025, z] },
+  round ? { g: G.cyl(0.04, 0.04, 0.008, 8), c: '#8f5424', p: [x, y + 0.053, z] } : { g: G.box(0.07, 0.008, 0.07), c: '#8f5424', p: [x, y + 0.053, z], r: [0, Math.PI / 4, 0] },
+];
+
+/** Đĩa bánh nướng, bánh dẻo. */
+export function MoonCakes({ p, s = 1 }: { p: V3; s?: number }) {
+  const geo = cachedGeo('mooncakes', () =>
+    bake([
+      { g: G.cyl(0.21, 0.16, 0.022, 20), c: '#ffffff', p: [0, 0.011, 0] },
+      ...moonCake(-0.075, 0.022, -0.055, false),
+      ...moonCake(0.075, 0.022, -0.05, true),
+      ...moonCake(0.0, 0.022, 0.085, false, '#fdf3df'),
+      ...moonCake(0.0, 0.074, 0.0, true, '#d9924e'),
+    ]),
+  );
+  return (
+    <group position={p} scale={s}>
+      <Baked geo={geo} />
+    </group>
+  );
+}
+
+/** Mâm ngũ quả đêm rằm: bưởi, hồng, chuối, nho. */
+export function FruitTray({ p, s = 1 }: { p: V3; s?: number }) {
+  const geo = cachedGeo('fruit-tray', () => {
+    const parts: BakePart[] = [
+      { g: G.cyl(0.26, 0.2, 0.05, 20), c: '#c1121f', p: [0, 0.025, 0] },
+      { g: G.ball(0.13, 12, 10), c: '#b5d15a', p: [-0.06, 0.17, -0.06], s: [1, 1.08, 1] },
+      { g: G.cyl(0.006, 0.01, 0.04, 5), c: '#5b7a2a', p: [-0.06, 0.325, -0.06] },
+      { g: G.ball(0.065, 10, 8), c: '#ff7f2a', p: [0.12, 0.105, -0.06], s: [1, 0.85, 1] },
+      { g: G.ball(0.065, 10, 8), c: '#ff6b1a', p: [0.15, 0.105, 0.07], s: [1, 0.85, 1] },
+      { g: G.ball(0.06, 10, 8), c: '#e63946', p: [-0.17, 0.1, 0.06] },
+    ];
+    for (let i = 0; i < 4; i++) parts.push({ g: G.ball(0.03, 8, 6), c: '#ffd93b', p: [-0.06 + i * 0.045, 0.08 + (i % 2) * 0.012, 0.15 - i * 0.008], s: [0.9, 0.9, 3], r: [0.35, -0.3 + i * 0.2, 0] });
+    for (let i = 0; i < 9; i++) parts.push({ g: G.ball(0.026, 7, 6), c: '#7b3fa0', p: [0.05 + (i % 3) * 0.032, 0.09 + Math.floor(i / 3) * 0.03, 0.02 + ((i * 7) % 5) * 0.011] });
+    return bake(parts);
+  });
+  return (
+    <group position={p} scale={s}>
+      <Baked geo={geo} />
+    </group>
+  );
+}
+
+// ───────────────────────────── Cờ hoa ─────────────────────────────
+
+/** Lá cờ đỏ sao vàng khổ 1.5 × 1, mép trái ở gốc toạ độ. */
+const flagGeo = () =>
+  cachedGeo('flag', () => {
+    const parts: BakePart[] = [{ g: G.box(1.5, 1, 0.02), c: '#da251d', p: [0.75, 0, 0] }];
+    parts.push({ g: starGeo().clone(), c: '#ffde00', p: [0.75, 0, 0], s: [0.27, 0.27, 0.1] });
+    return bake(parts);
+  });
+
+/** Cờ có cán. `p` là chân cán, `h` là chiều cao cán, `s` là bề cao lá cờ; `lean` nghiêng cán ra phía +z. */
+export function Flag({ p, r, h = 2.4, s = 0.6, lean = 0, phase = 0 }: { p: V3; r?: V3; h?: number; s?: number; lean?: number; phase?: number }) {
+  const cloth = useRef<THREE.Group>(null);
+  useFrame((state) => {
+    cloth.current!.rotation.y = Math.sin(state.clock.elapsedTime * 1.4 + phase) * 0.16;
+  });
+  const pole = Math.max(0.008, h * 0.009);
+  return (
+    <group position={p} rotation={r ?? [0, 0, 0]}>
+      <group rotation={[lean, 0, 0]}>
+        <Cyl a={[pole, pole, h]} p={[0, h / 2, 0]} c="#d9d2c3" />
+        <Ball a={pole * 2} p={[0, h, 0]} c="#ffd166" cast={false} />
+        <group ref={cloth} position={[0, h - s * 0.55, 0]} scale={s}>
+          <Baked geo={flagGeo()} />
+        </group>
+      </group>
+    </group>
+  );
+}
+
+/** Dây cờ đuôi nheo đỏ vàng xen kẽ, võng giữa hai điểm. */
+export function Bunting({ a, b, n = 14, sag = 0.18, size = 0.16 }: { a: V3; b: V3; n?: number; sag?: number; size?: number }) {
+  const geo = cachedGeo(`bunting|${a}|${b}|${n}|${sag}|${size}`, () => {
+    const at = (u: number): V3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - sag * 4 * u * (1 - u), a[2] + (b[2] - a[2]) * u];
+    const yaw = -Math.atan2(b[2] - a[2], b[0] - a[0]);
+    const tri = new THREE.CylinderGeometry(1, 1, 0.12, 3).rotateX(Math.PI / 2).rotateZ(Math.PI);
+    const parts: BakePart[] = [];
+    for (let i = 0; i < n; i++) {
+      parts.push(stick(at(i / n), at((i + 1) / n), 0.006, '#2c2f3a'));
+      const [x, y, z] = at((i + 0.5) / n);
+      parts.push({ g: tri, c: i % 2 ? '#ffd23f' : '#da251d', p: [x, y - size * 0.5, z], r: [0, yaw, 0], s: size * 0.62 });
+    }
+    return bake(parts);
+  });
+  return <Baked geo={geo} cast={false} />;
+}
+
+/** Băng rôn cờ hoa, chữ theo dịp. */
+function FlagBanner({ p, size }: { p: V3; size: [number, number] }) {
+  const text = useFlagText();
+  return <Banner key={text} p={p} text={text} size={size} />;
+}
+
 // ───────────────────────────── Trang trí từng cảnh ─────────────────────────────
 
 /** Phòng trọ: cây thông / cành đào đứng ở chỗ chậu cây cạnh tủ quần áo (cảnh tự ẩn chậu cây đó). */
@@ -640,6 +799,15 @@ export function RoomSeason({ season }: { season: Season | null }) {
           <PhucSign p={[-3.68, 2.25, -0.37]} r={[0, Math.PI / 2, 0]} />
         </>
       )}
+      {season === 'trungthu' && (
+        <>
+          <StarLantern p={[-3.6, 2.22, -0.37]} r={[0, Math.PI / 2, 0]} s={0.26} />
+          <StarLantern p={[2.35, 2.75, -2.3]} s={0.22} color="yellow" cord={0.12} />
+          <MoonCakes p={[0.46, 0.36, 1.1]} />
+          <FruitTray p={[0.02, 0.36, 1.07]} s={0.72} />
+        </>
+      )}
+      {season === 'cohoa' && <Flag p={[-3.62, 1.85, -0.08]} r={[0, Math.PI / 2, 0]} h={0.85} s={0.42} lean={0.25} />}
     </group>
   );
 }
@@ -674,6 +842,23 @@ export function OfficeSeason({ season }: { season: Season | null }) {
           <BanhChung p={[4.25, 0.96, 1.12]} ry={0.3} />
         </>
       )}
+      {season === 'trungthu' && (
+        <>
+          <Cyl a={[0.008, 0.008, 2.4]} p={[-4.72, 3.3, 0.7]} r={[Math.PI / 2, 0, 0]} c="#2c2f3a" cast={false} />
+          {(['yellow', 'red', 'green'] as const).map((color, i) => (
+            <StarLantern key={color} p={[-4.72, 3.3, -0.1 + i * 0.8]} r={[0, Math.PI / 2, 0]} s={0.24} color={color} cord={i === 1 ? 0.2 : 0.08} phase={i * 1.9} />
+          ))}
+          <MoonCakes p={[-1.5, 0.465, 2.42]} s={1.05} />
+        </>
+      )}
+      {season === 'cohoa' && (
+        <>
+          <FlagBanner p={[-2.3, 3.1, -3.57]} size={[2.7, 0.42]} />
+          <Bunting a={[0.05, 3.26, -3.52]} b={[4.9, 3.26, -3.52]} n={20} />
+          <Flag p={[-0.4, 0.74, 0.62]} h={0.42} s={0.15} />
+          <Flag p={[-4.62, 0.74, -0.28]} r={[0, 0.6, 0]} h={0.42} s={0.15} phase={2} />
+        </>
+      )}
     </group>
   );
 }
@@ -705,6 +890,21 @@ export function CafeSeason({ season }: { season: Season | null }) {
           <MutTray p={[1.84, 1.065, -1.76]} s={0.85} />
         </>
       )}
+      {season === 'trungthu' && (
+        <>
+          {(['red', 'yellow', 'pink'] as const).map((color, i) => (
+            <StarLantern key={color} p={[-3.95, 2.95, -0.5 + i * 1.0]} r={[0, Math.PI / 2, 0]} s={0.24} color={color} cord={i === 1 ? 0.18 : 0.06} phase={i * 2.1} />
+          ))}
+          <MoonCakes p={[1.84, 1.065, -1.68]} s={0.95} />
+          <StarLantern p={[0.72, 2.5, -3.0]} s={0.3} />
+        </>
+      )}
+      {season === 'cohoa' && (
+        <>
+          <Bunting a={[0.7, 0.97, -1.41]} b={[3.9, 0.97, -1.41]} n={16} sag={0.14} size={0.14} />
+          <Flag p={[0.0, 1.8, -3.05]} h={1.2} s={0.6} lean={0.2} />
+        </>
+      )}
     </group>
   );
 }
@@ -733,6 +933,73 @@ export function LunchSeason({ season }: { season: Season | null }) {
           <Couplet p={[-0.18, 3.72, -4.56]} words={COUPLET_RIGHT} size={[0.42, 1.5]} />
           <Banner p={[3.75, 3.75, -4.56]} text={NEW_YEAR} size={[3.0, 0.54]} />
           <PeachBlossom p={[2.2, 0, -3.7]} s={1.15} seed={23} spread={0.9} />
+        </>
+      )}
+      {season === 'trungthu' && (
+        <>
+          {(['red', 'yellow', 'green', 'pink'] as const).map((color, i) => (
+            <StarLantern key={color} p={[-5.1 + i * 1.4, 2.36, -2.2]} s={0.27} color={color} cord={0.06} phase={i * 1.7} />
+          ))}
+          <LowBox p={[2.2, 0, -3.7]} />
+        </>
+      )}
+      {season === 'cohoa' && (
+        <>
+          <FlagBanner p={[3.75, 3.75, -4.56]} size={[3.4, 0.5]} />
+          <Bunting a={[-5.8, 2.34, -2.2]} b={[0.6, 2.34, -2.2]} n={24} />
+          <Flag p={[-5.05, 3.0, -4.55]} h={1.7} s={0.75} lean={0.6} />
+          <Flag p={[-0.2, 3.0, -4.55]} h={1.7} s={0.75} lean={0.6} phase={1.6} />
+        </>
+      )}
+    </group>
+  );
+}
+
+/** Quầy bánh Trung Thu nhỏ trên vỉa hè. */
+function LowBox({ p }: { p: V3 }) {
+  return (
+    <group position={p}>
+      <RBox a={[1.1, 0.62, 0.6, 0.04]} p={[0, 0.31, 0]} c="#d62828" o={O} />
+      <Box a={[1.12, 0.1, 0.62]} p={[0, 0.5, 0]} c="#ffd166" cast={false} />
+      <MoonCakes p={[-0.27, 0.62, 0]} />
+      <MoonCakes p={[0.24, 0.62, 0.04]} />
+      <StarLantern p={[0, 1.02, -0.22]} s={0.3} />
+    </group>
+  );
+}
+
+/** Phố đi bộ Hồ Gươm: chỉ thêm đồ cho Trung Thu và cờ hoa. */
+export function LakeSeason({ season }: { season: Season | null }) {
+  if (season !== 'trungthu' && season !== 'cohoa') return null;
+  return (
+    <group>
+      <SeasonGlow />
+      {season === 'trungthu' && (
+        <>
+          {(['red', 'yellow', 'green', 'pink'] as const).map((color, i) => (
+            <StarLantern key={color} p={[-1.7 + i * 1.6, 2.72 - (i === 1 || i === 2 ? 0.16 : 0), -2.05]} s={0.25} color={color} cord={0.05} phase={i * 1.7} />
+          ))}
+          <StarLantern p={[6.95, 1.9, 0.5]} r={[0, 0.4, 0]} s={0.28} />
+          <Cyl a={[0.012, 0.012, 1.3]} p={[6.95, 1.0, 0.48]} c="#e8c07a" />
+        </>
+      )}
+      {season === 'cohoa' && [-3.3, 4.7, -9, 10.6].map((x, i) => <Flag key={x} p={[x + 0.09, 1.9, -1.98]} h={1.1} s={0.55} lean={0.3} phase={i * 1.3} />)}
+    </group>
+  );
+}
+
+/** Quán bia: đèn ông sao dưới mái bạt, hoặc dây cờ. */
+export function BeerSeason({ season }: { season: Season | null }) {
+  if (season !== 'trungthu' && season !== 'cohoa') return null;
+  return (
+    <group>
+      <SeasonGlow />
+      {season === 'trungthu' &&
+        (['yellow', 'red', 'green'] as const).map((color, i) => <StarLantern key={color} p={[-2.6 + i * 1.7, 2.4, -2.15]} s={0.25} color={color} cord={0.05} phase={i * 1.9} />)}
+      {season === 'cohoa' && (
+        <>
+          <Bunting a={[-5.5, 2.34, -2.15]} b={[2.5, 2.34, -2.15]} n={28} />
+          <Flag p={[2.6, 3.0, -4.55]} h={1.7} s={0.75} lean={0.6} />
         </>
       )}
     </group>

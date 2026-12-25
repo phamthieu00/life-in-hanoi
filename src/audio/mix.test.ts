@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeMix, trafficDensity, type MixInput } from './mix';
+import { cicadaSeason, computeMix, trafficDensity, type MixInput } from './mix';
 
 const base: MixInput = {
   scene: 'room',
@@ -13,7 +13,7 @@ const base: MixInput = {
   overview: false,
 };
 
-const CONTINUOUS = ['traffic', 'engine', 'rain', 'room', 'office', 'murmur', 'crickets', 'sizzle', 'purr'] as const;
+const CONTINUOUS = ['traffic', 'engine', 'rain', 'room', 'office', 'murmur', 'crickets', 'cicadas', 'sizzle', 'purr'] as const;
 const ONE_SHOTS = ['horns', 'passes', 'clinks', 'meows'] as const;
 
 describe('mức trộn âm thanh', () => {
@@ -24,9 +24,11 @@ describe('mức trộn âm thanh', () => {
   });
 
   it('mọi mức nằm trong khoảng hợp lệ ở mọi cảnh', () => {
-    for (const scene of ['room', 'office', 'cafe', 'lunch', 'gym', 'city']) {
+    for (const scene of ['room', 'office', 'cafe', 'lunch', 'gym', 'city', 'road', 'que', 'court', 'lake', 'beer']) {
       for (const hour of [3, 8, 13, 18, 22]) {
-        const m = computeMix({ ...base, scene, hour, rain: 1, night: hour < 6 || hour > 19 ? 1 : 0, ride: scene === 'city' ? { speed: 9, stopped: false, jam: true } : null });
+        const m = computeMix({ ...base, scene, hour, rain: 1, night: hour < 6 || hour > 19 ? 1 : 0, ride: scene === 'city' || scene === 'road' ? { speed: 9, stopped: false, jam: true } : null, fireworks: true, fire: true, storm: 1, summer: 1 });
+        expect(m.booms).toBeGreaterThan(0);
+        expect(m.booms).toBeLessThanOrEqual(1);
         for (const k of CONTINUOUS) {
           expect(m[k]).toBeGreaterThanOrEqual(0);
           expect(m[k]).toBeLessThanOrEqual(1.2);
@@ -45,6 +47,24 @@ describe('mức trộn âm thanh', () => {
     expect(quick.engine).toBeGreaterThan(idle.engine);
     expect(idle.rev).toBe(0);
     expect(idle.engine).toBeGreaterThan(0);
+  });
+
+  it('ve chỉ kêu ban ngày mùa hè, trời mưa thì im', () => {
+    const que = { ...base, scene: 'que', hour: 11 };
+    expect(computeMix({ ...que, summer: 1 }).cicadas).toBeGreaterThan(0.8);
+    expect(computeMix({ ...que, summer: 0 }).cicadas).toBe(0);
+    expect(computeMix({ ...que, summer: 1, rain: 1 }).cicadas).toBe(0);
+    expect(computeMix({ ...que, summer: 1, hour: 21 }).cicadas).toBe(0);
+    expect(cicadaSeason(180)).toBe(1);
+    expect(cicadaSeason(20)).toBe(0);
+    expect(cicadaSeason(300)).toBe(0);
+  });
+
+  it('có giông mới có sấm, trong nhà nghe nhỏ hơn', () => {
+    expect(computeMix({ ...base, scene: 'city' }).thunder).toBe(0);
+    const out = computeMix({ ...base, scene: 'city', storm: 1 }).thunder;
+    expect(out).toBeGreaterThan(computeMix({ ...base, scene: 'room', storm: 1 }).thunder);
+    expect(computeMix({ ...base, scene: 'room', storm: 1, asleep: true }).thunder).toBeLessThan(0.3);
   });
 
   it('tắc đường thì còi nhiều hơn', () => {
@@ -74,6 +94,15 @@ describe('mức trộn âm thanh', () => {
     expect(m.traffic).toBeGreaterThan(0);
     for (const k of CONTINUOUS) if (k !== 'traffic') expect(m[k]).toBe(0);
     for (const k of ONE_SHOTS) expect(m[k]).toBe(0);
+  });
+
+  it('pháo hoa: ngoài trời to, trong nhà nghe ù, đang ngủ thì không nghe', () => {
+    const at = (scene: string, asleep = false) => computeMix({ ...base, scene, asleep, fireworks: true }).booms;
+    expect(at('que')).toBe(1);
+    expect(at('room')).toBeLessThan(0.5);
+    expect(at('room')).toBeGreaterThan(0);
+    expect(at('que', true)).toBe(0);
+    expect(computeMix({ ...base, scene: 'que' }).booms).toBe(0);
   });
 
   it('đêm ở phòng có tiếng dế, trời mưa thì dế im', () => {
