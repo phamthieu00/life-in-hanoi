@@ -14,8 +14,27 @@ const VERSION = '__VERSION__';
 const CACHE = `life-${VERSION}`;
 const FILES = __FILES__;
 
+/**
+ * Máy chủ tĩnh (Cloudflare Pages) trả trang HTML với mã 200 cho file không tồn tại, kể cả trong vài giây ngay sau
+ * khi triển khai bản mới. Một file không phải trang mà lại là HTML thì là câu trả lời thay thế đó: không được lưu.
+ */
+const isHtml = (response) => (response.headers.get('content-type') ?? '').includes('text/html');
+const wrongKind = (file, response) => !file.endsWith('.html') && isHtml(response);
+
+async function precache() {
+  const cache = await caches.open(CACHE);
+  await Promise.all(
+    FILES.map(async (file) => {
+      const response = await fetch(new Request(file, { cache: 'reload' }));
+      // Thiếu một file thì bỏ cả lần cài này; lần mở trang sau trình duyệt tự thử lại.
+      if (!response.ok || wrongKind(file, response)) throw new Error(`precache: ${file}`);
+      await cache.put(file, response);
+    }),
+  );
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' })))));
+  event.waitUntil(precache());
 });
 
 self.addEventListener('activate', (event) => {
@@ -44,7 +63,7 @@ async function asset(request) {
   const hit = await cache.match(request);
   if (hit) return hit;
   const fresh = await fetch(request);
-  if (fresh.ok && fresh.type === 'basic') await cache.put(request, fresh.clone());
+  if (fresh.ok && fresh.type === 'basic' && !wrongKind(new URL(request.url).pathname, fresh)) await cache.put(request, fresh.clone());
   return fresh;
 }
 
