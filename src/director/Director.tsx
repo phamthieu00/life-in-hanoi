@@ -41,6 +41,10 @@ import { Ambient } from '../world/Ambient';
 import { Particles } from '../world/Particles';
 import { Backdrop } from '../world/Backdrop';
 import { City, SITES } from '../world/City';
+import { cameraSpot, kmhOf, startPose } from '../world/drive';
+import { DriveFare } from '../world/DriveFare';
+import { DriveMarkers } from '../world/DriveMarkers';
+import { driveFrame, driveRun, startDrive, stopDrive } from '../world/driveRun';
 import { TRIP_KM, laneX, planHighway, type Highway } from '../world/highway';
 import { nodePos, placeNode, planRide, rideAt, sampleRoute, type RidePlan, type Route } from '../world/roadGraph';
 import { heroSignal, override } from '../world/signals';
@@ -168,16 +172,22 @@ function dreamsFor(r: Resolved, mode: Parameters<typeof planDay>[1]): string[] {
 }
 
 const pt = { x: 0, z: 0, dx: 0, dz: 1 };
+const camAt = { x: 0, z: 0, off: 0 };
+/** Lúc tự lái, thỉnh thoảng nhân vật buột miệng vài câu. */
+const DRIVE_BUBBLES = ['Gió mát quá!', 'Trốn việc đi dạo một vòng 😎', 'Ra Hồ Tây ngắm hoàng hôn không?', 'Đường này quen quen…', 'Đi đâu tiếp bây giờ nhỉ?', 'Nhớ dừng đèn đỏ nha'];
 /** Số radian của nhịp bước trên mỗi mét, ứng với sải chân của nhân vật. */
 const STEP_PER_UNIT = 5.3;
 
 /** Ghép lịch → cảnh, nhân vật, camera. Mọi thứ suy ra từ giờ mô phỏng hiện tại. */
 export function Director() {
   const overview = useApp((s) => s.overview);
+  const drive = useApp((s) => s.drive);
+  /** Người xem đang thật sự cầm lái (đổi ở giữa lúc màn hình mờ, chậm hơn `drive` một nhịp). */
+  const driving = useRef(false);
   const initial = useMemo(() => beatFor(resolve(simNow(), useApp.getState().weekend)).scene, []);
   const [scene, setScene] = useState<Scene>(initial);
   const shown = useRef<Scene>(initial);
-  const fade = useRef({ phase: 'idle' as 'idle' | 'out' | 'in', t: 0, next: initial });
+  const fade = useRef({ phase: 'idle' as 'idle' | 'out' | 'in', t: 0, next: initial, drive: false });
   const heroCtl = useMemo(() => makeCtl(), []);
   const bikeCtl = useMemo<BikeCtl>(() => ({ speed: 0, lean: 0, light: false }), []);
   const hero = useRef<Group>(null);
@@ -216,17 +226,30 @@ export function Director() {
     setFlash(glow?.k ?? 0, glow?.color ?? '#ffffff', bolt);
 
     const beat = beatFor(r);
+    const g = hero.current!;
 
-    // Chuyển cảnh mờ dần.
+    // Chuyển cảnh mờ dần. Tự lái thì cảnh luôn là phố Hà Nội, bất kể lịch đang tới đâu.
+    const want: Scene = app.drive ? 'city' : beat.scene;
     const f = fade.current;
-    if (f.phase === 'idle' && beat.scene !== shown.current) {
-      f.phase = 'out';
-      f.t = 0;
-      f.next = beat.scene;
+    if (f.phase === 'idle' && (want !== shown.current || app.drive !== driving.current)) {
+      if (app.drive && shown.current === 'city' && stage.ride?.mode === 'bike') {
+        // Đang đi xe máy trên phố sẵn: cầm lái luôn từ chỗ xe đang chạy, không cần chuyển cảnh.
+        startDrive({ x: g.position.x, z: g.position.z, yaw: yaw.current, speed: stage.ride.speed });
+        driving.current = true;
+      } else {
+        f.phase = 'out';
+        f.t = 0;
+        f.next = want;
+        f.drive = app.drive;
+      }
     }
     if (f.phase === 'out') {
       f.t += dt / 0.3;
       if (f.t >= 1) {
+        // Bắt đầu lái từ chỗ nhân vật đang ở; đang ở quê hoặc trên quốc lộ thì xuất phát từ phòng trọ.
+        if (f.drive && !driving.current) startDrive(startPose(ME[SCENE_SITE[shown.current] ?? 'home']));
+        else if (!f.drive && driving.current) stopDrive();
+        driving.current = f.drive;
         shown.current = f.next;
         stage.scene = f.next;
         stage.camSnap = true;
@@ -246,7 +269,8 @@ export function Director() {
     }
 
     const now = shown.current;
-    const term = beat.term ? terms[beat.term] : null;
+    const driven = driving.current;
+    const term = !driven && beat.term ? terms[beat.term] : null;
     stage.term = term;
     if (term) {
       term.allowIncidents = r.seg.activity === 'work' || r.seg.activity === 'homecode';
@@ -254,8 +278,50 @@ export function Director() {
       term.update(dt);
     }
 
-    const g = hero.current!;
-    if (beat.scene === now) {
+    if (driven) {
+      // Người xem cầm lái: xe chạy theo tay lái, lịch trong ngày tạm gác lại.
+      driveFrame(dt);
+      const s = driveRun.s;
+      Object.assign(stage.flags, NO_FLAGS);
+      const stopped = Math.abs(s.speed) < 0.25;
+      heroCtl.pose = stopped ? 'rideStop' : 'ride';
+      heroCtl.mood = 'happy';
+      heroCtl.prop = 'none';
+      heroCtl.headphones = false;
+      heroCtl.helmet = true;
+      heroCtl.santaHat = false;
+      // Chở khách thì đeo ba lô ra trước cho khỏi vướng (ẩn đi cho gọn).
+      heroCtl.backpack = driveRun.phase !== 'ride';
+      heroCtl.raincoat = env.rain > 0.15;
+      heroCtl.step = null;
+      heroCtl.swing = null;
+      heroCtl.pace = 0;
+      heroCtl.seat = BIKE_SEAT;
+      const outfit = outfitFor({ temp: env.temp, outdoors: true, street: true, riding: true, heat: env.heat, aqi: env.aqi, bare: false });
+      heroCtl.jacket = outfit.jacket;
+      heroCtl.scarf = outfit.scarf;
+      heroCtl.mask = outfit.mask;
+      g.position.set(s.x, 0.06, s.z);
+      yaw.current = s.yaw;
+      g.rotation.y = s.yaw;
+      bikeCtl.speed = s.speed;
+      bikeCtl.lean = Math.max(-0.32, Math.min(0.32, driveRun.yawRate * 0.22));
+      bikeCtl.light = env.night > 0.3;
+      bike.current!.visible = true;
+      heroInner.current!.position.set(0, 0, BIKE_RIDER_Z);
+      heroInner.current!.rotation.set(0, 0, 0);
+      stage.road = null;
+      override.current = null;
+      stage.heroSpot = '';
+      stage.status = `Tự lái · ${driveRun.district}`;
+      stage.ride = { mode: 'bike', from: 'home', to: 'home', s: 0, total: 1, speed: Math.abs(s.speed), stopped, kmh: kmhOf(s.speed), reason: '' };
+      // Máy quay bám sau lưng nhưng luôn ở sát tim đường, nhìn về phía trước xe.
+      const sx = Math.sin(s.yaw);
+      const sz = Math.cos(s.yaw);
+      const cam = cameraSpot(s.x - sx * 9.5, s.z - sz * 9.5, camAt);
+      stage.focus.set(s.x + sx * 4.5, 1.7, s.z + sz * 4.5);
+      stage.camPos.set(cam.x, 5, cam.z);
+    } else if (beat.scene === now) {
       Object.assign(stage.flags, NO_FLAGS, beat.flags);
       // Ngồi máy ở nhà hoặc đọc sách thì mở radio.
       stage.flags.radio = now === 'room' && (beat.pose === 'read' || beat.term === 'home');
@@ -460,6 +526,7 @@ export function Director() {
     if (term?.mood === 'panic') stage.bubble = term.bubble;
     else if (term?.mood === 'cheer') stage.bubble = '🎉 Lại xanh rồi!';
     else if (reply) stage.bubble = reply;
+    else if (driven && realNow() < driveRun.bubbleUntil) stage.bubble = driveRun.bubble;
     else if (stage.flags.asleep) {
       const slot = Math.floor(t / DREAM_EVERY);
       const dreaming = t - slot * DREAM_EVERY > DREAM_FROM;
@@ -467,8 +534,8 @@ export function Director() {
       stage.dream = dreaming;
     } else {
       const slot = Math.floor(t / 13);
-      const bubbles = term?.editor && beat.pose === 'type' ? term.editor.bubbles : beat.bubbles;
-      const show = t - slot * 13 < 5.5 && bubbles.length > 0 && beat.scene === now;
+      const bubbles = driven ? DRIVE_BUBBLES : term?.editor && beat.pose === 'type' ? term.editor.bubbles : beat.bubbles;
+      const show = t - slot * 13 < 5.5 && bubbles.length > 0 && (driven || beat.scene === now);
       // Ngoài trời lúc sắp mưa: cứ hai lượt thì một lượt để ý tới đàn chuồn chuồn.
       const omen = env.omen > 0.3 && !isStudio(now) && now !== 'road' && slot % 2 === 0;
       stage.bubble = !show ? '' : omen ? 'Chuồn chuồn bay thấp… sắp mưa rồi' : bubbles[Math.floor(hash2(slot, 5) * bubbles.length)];
@@ -524,6 +591,8 @@ export function Director() {
       <Traffic visible={overview || scene === 'city'} />
       <Vendors visible={overview || scene === 'city'} />
       <TrafficLights visible={overview || scene === 'city'} />
+      {drive && !overview && scene === 'city' && <DriveMarkers />}
+      {drive && !overview && scene === 'city' && <DriveFare />}
 
       <group ref={hero}>
         <group ref={bike} visible={false}>

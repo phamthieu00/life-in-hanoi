@@ -16,6 +16,7 @@ describe('phím tắt', () => {
     expect(actionFor({ key: 'D' })).toBe('lapse');
     expect(actionFor({ key: 'r' })).toBe('radio');
     expect(actionFor({ key: 'y' })).toBe('year');
+    expect(actionFor({ key: 'G' })).toBe('drive');
     expect(actionFor({ key: '7' })).toBeNull();
     expect(actionFor({ key: 'q' })).toBeNull();
   });

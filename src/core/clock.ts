@@ -51,6 +51,10 @@ interface AppState {
   lapse: Lapse | null;
   /** Trình duyệt vừa cho biết trang cài được như một ứng dụng (xem `src/pwa.ts`). */
   installable: boolean;
+  /** Tự lái: người xem cầm lái xe máy dạo quanh thành phố, lịch trong ngày tạm gác lại. */
+  drive: boolean;
+  /** Hộ chiếu Hà Nội: mã điểm → lúc ghé (ms epoch, giờ thật). Nhớ qua các lần mở trang. */
+  checkins: Record<string, number>;
   setSpeed: (speed: number) => void;
   jumpTo: (ms: number) => void;
   goLive: () => void;
@@ -71,6 +75,9 @@ interface AppState {
   setYearOpen: (on: boolean) => void;
   startLapse: () => void;
   stopLapse: () => void;
+  setDrive: (on: boolean) => void;
+  /** Ghé một điểm trong hộ chiếu. Trả về false nếu đã ghé từ trước. */
+  checkIn: (id: string) => boolean;
 }
 
 function savedSound(): boolean {
@@ -95,6 +102,21 @@ function savedStamps(): Record<string, number> {
   } catch {
     return {};
   }
+}
+
+function savedCheckins(): Record<string, number> {
+  try {
+    const raw: unknown = JSON.parse(window.localStorage.getItem('checkins') ?? '{}');
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+    return Object.fromEntries(Object.entries(raw).filter((e): e is [string, number] => typeof e[1] === 'number' && e[1] > 0));
+  } catch {
+    return {};
+  }
+}
+
+/** Mở trang với `?drive=1` thì vào thẳng chế độ tự lái. */
+function startDriving(): boolean {
+  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('drive') === '1';
 }
 
 function initial(): Pick<AppState, 'anchorReal' | 'anchorSim' | 'speed' | 'weekend'> {
@@ -131,6 +153,8 @@ export const useApp = create<AppState>((set, get) => ({
   yearOpen: false,
   lapse: null,
   installable: false,
+  drive: startDriving(),
+  checkins: savedCheckins(),
   // Người xem tự đổi tốc độ hoặc nhảy giờ giữa lúc tua cả ngày: coi như đã cầm lái, không quay về chỗ cũ nữa.
   setSpeed: (speed) => set({ anchorSim: simNow(), anchorReal: Date.now(), speed, lapse: null }),
   jumpTo: (ms) => set({ anchorSim: ms, anchorReal: Date.now(), speed: get().lapse ? 1 : get().speed, lapse: null }),
@@ -146,7 +170,7 @@ export const useApp = create<AppState>((set, get) => ({
     }
     set({ weekend });
   },
-  setOverview: (overview) => set(overview ? { overview, cinema: false } : { overview }),
+  setOverview: (overview) => set(overview ? { overview, cinema: false, drive: false } : { overview }),
   setTermOpen: (termOpen) => set({ termOpen }),
   setSound: (sound) => {
     try {
@@ -169,7 +193,7 @@ export const useApp = create<AppState>((set, get) => ({
   setPlanOpen: (planOpen) => set(planOpen ? { planOpen, stampsOpen: false, yearOpen: false } : { planOpen }),
   // Điện ảnh là góc máy của cảnh chính, nên rời bản đồ toàn cảnh khi bật. Rời điện ảnh giữa lúc tua cả ngày thì dừng tua.
   setCinema: (cinema) => {
-    if (cinema) set({ cinema, overview: false, planOpen: false, stampsOpen: false, yearOpen: false });
+    if (cinema) set({ cinema, overview: false, planOpen: false, stampsOpen: false, yearOpen: false, drive: false });
     else if (get().lapse) get().stopLapse();
     else set({ cinema });
   },
@@ -203,13 +227,32 @@ export const useApp = create<AppState>((set, get) => ({
     const from = Math.max(0, (awake?.start ?? 0) - LAPSE_PAD);
     const to = Math.min(DAY_S - 1, bed.activity === 'sleep' ? bed.start + LAPSE_PAD : DAY_S - 1);
     const lapse: Lapse = { start: day0 + from * 1000, end: day0 + to * 1000, back: now, backSpeed: s.speed, live: isLive() };
-    set({ lapse, anchorSim: lapse.start, anchorReal: Date.now(), speed: LAPSE_SPEED, cinema: true, overview: false, planOpen: false, stampsOpen: false, yearOpen: false });
+    set({ lapse, anchorSim: lapse.start, anchorReal: Date.now(), speed: LAPSE_SPEED, cinema: true, overview: false, planOpen: false, stampsOpen: false, yearOpen: false, drive: false });
   },
   stopLapse: () => {
     const { lapse } = get();
     if (!lapse) return;
     const now = Date.now();
     set({ lapse: null, cinema: false, anchorSim: lapse.live ? now : lapse.back, anchorReal: now, speed: lapse.live ? 1 : lapse.backSpeed });
+  },
+  // Cầm lái thì mọi bảng và góc máy khác nhường chỗ; đang tua cả ngày thì dừng tua.
+  setDrive: (drive) => {
+    if (!drive) return set({ drive });
+    if (get().lapse) get().stopLapse();
+    // Lái xe theo giờ thật: đang tua nhanh thì về lại tốc độ thường, kẻo mặt trời chạy vèo vèo trên đầu.
+    if (get().speed > 1) set({ anchorSim: simNow(), anchorReal: Date.now(), speed: 1 });
+    set({ drive, overview: false, cinema: false, planOpen: false, stampsOpen: false, yearOpen: false, termOpen: false, helpOpen: false });
+  },
+  checkIn: (id) => {
+    if (get().checkins[id]) return false;
+    const checkins = { ...get().checkins, [id]: Date.now() };
+    try {
+      window.localStorage.setItem('checkins', JSON.stringify(checkins));
+    } catch {
+      // Không lưu được thì điểm vẫn tính trong phiên này.
+    }
+    set({ checkins });
+    return true;
   },
 }));
 

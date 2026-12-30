@@ -5,7 +5,7 @@ import { resolve, type WeekendMode } from '../core/schedule';
 import { stage } from '../core/stage';
 import { takePhoto } from './photo';
 
-export type Action = 'prev' | 'next' | 'now' | 'map' | 'term' | 'sound' | 'hide' | 'help' | 'plan' | 'photo' | 'cinema' | 'stamps' | 'lapse' | 'radio' | 'year' | 'close' | { speed: number };
+export type Action = 'prev' | 'next' | 'now' | 'map' | 'term' | 'sound' | 'hide' | 'help' | 'plan' | 'photo' | 'cinema' | 'stamps' | 'lapse' | 'radio' | 'year' | 'drive' | 'close' | { speed: number };
 
 export interface KeyInput {
   key: string;
@@ -32,6 +32,7 @@ const KEYS: Record<string, Action> = {
   d: 'lapse',
   r: 'radio',
   y: 'year',
+  g: 'drive',
   '?': 'help',
   escape: 'close',
 };
@@ -42,6 +43,7 @@ export const HELP: [keys: string, what: string][] = [
   ['1 – 4', `Tốc độ ${SPEEDS.map((s) => `${s}×`).join(', ')}`],
   ['N', 'Về bây giờ'],
   ['M', 'Bản đồ toàn cảnh'],
+  ['G', 'Tự lái xe máy, chạy xe ôm (W A S D lái, Space bấm còi)'],
   ['T', 'Terminal'],
   ['L', 'Lịch hôm nay'],
   ['P', 'Chụp bưu thiếp'],
@@ -99,6 +101,7 @@ export function run(a: Action): void {
   else if (a === 'lapse') (app.lapse ? app.stopLapse : app.startLapse)();
   else if (a === 'radio') app.setRadio(!app.radio);
   else if (a === 'year') app.setYearOpen(!app.yearOpen);
+  else if (a === 'drive') app.setDrive(!app.drive);
   else {
     // Esc đóng lần lượt từ lớp trên cùng xuống.
     if (app.photo) app.setPhoto(null);
@@ -106,12 +109,15 @@ export function run(a: Action): void {
     else if (app.yearOpen) app.setYearOpen(false);
     else if (app.stampsOpen) app.setStampsOpen(false);
     else if (app.planOpen) app.setPlanOpen(false);
+    else if (app.drive) app.setDrive(false);
     else app.setCinema(false);
   }
 }
 
 /** Lúc cửa sổ Terminal đang mở chỉ nhận vài phím, để cảnh phía sau không nhảy lung tung. */
 const WITH_TERM = new Set<Action>(['term', 'sound', 'radio']);
+/** Lúc tự lái, các phím chữ và mũi tên là tay lái (xem `ui/Drive.tsx`); chỉ còn vài phím không trùng. */
+const WITH_DRIVE = new Set<Action>(['drive', 'map', 'photo', 'hide', 'help', 'close']);
 
 export function useShortcuts(): void {
   useEffect(() => {
@@ -121,6 +127,7 @@ export function useShortcuts(): void {
       const action = actionFor(e);
       if (!action || (e.repeat && action !== 'prev' && action !== 'next')) return;
       if (useApp.getState().termOpen && !WITH_TERM.has(action)) return;
+      if (useApp.getState().drive && !WITH_DRIVE.has(action)) return;
       if (action !== 'close') e.preventDefault();
       run(action);
     };

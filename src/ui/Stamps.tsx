@@ -178,6 +178,8 @@ export function Stamps() {
       // Trang đang ẩn thì thôi: người xem không thật sự bắt gặp gì.
       if (document.hidden) return holds.clear();
       const app = useApp.getState();
+      // Đang tự lái thì nhân vật không theo lịch, những gì "bắt gặp" theo lịch không tính.
+      if (app.drive) return holds.clear();
       for (const won of advance(holds, matching(momentNow()), new Set(Object.keys(app.stamps)))) app.award(won);
     }, WATCH_MS);
     return () => window.clearInterval(id);

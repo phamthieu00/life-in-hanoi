@@ -16,6 +16,7 @@ import { MAX_DPR } from './ui/viewport';
 import './ui/responsive.css';
 import './ui/polish.css';
 import './ui/extras.css';
+import './ui/drive.css';
 
 export function App() {
   // Safari trên iOS vẫn phóng to cả trang khi chụm hai ngón dù đã có touch-action; chặn để cử chỉ đó chỉ điều khiển camera.

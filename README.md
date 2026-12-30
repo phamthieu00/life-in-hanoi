@@ -4,6 +4,8 @@ Trang web 3D phong cách hoạt hình mô phỏng một ngày của tôi, chạy
 Mở trang lúc nào thì nhân vật đang làm đúng việc của giờ đó: ngủ, đi xe máy đi làm, gõ terminal ở
 văn phòng, ăn phở và uống trà đá buổi trưa, về phòng code tiếp. Cuối tuần thì ngồi cà phê, đánh cầu
 lông, dạo phố đi bộ Hồ Gươm hay ra quán bia với bạn; Tết thì chạy xe máy về quê gói bánh chưng.
+Xem chán thì bấm **🛵 Tự lái** để tự cầm lái xe máy dạo quanh thành phố, ghé đủ 12 điểm trong "hộ chiếu
+Hà Nội" và chạy vài cuốc xe ôm kiếm tiền trà đá.
 
 **Xem trực tiếp: https://quangthieu.pages.dev/**
 
@@ -58,6 +60,10 @@ lông, dạo phố đi bộ Hồ Gươm hay ra quán bia với bạn; Tết thì
     <td width="50%"><img src="docs/screenshots/ao-ret.jpg" alt="Trưa mùa đông 11 độ, nhân vật mặc áo phao quàng khăn đỏ ngồi ăn phở vỉa hè, thẻ đồng hồ ghi AQI 190" /><br />Ngày rét: áo phao, khăn quàng, chỉ số không khí</td>
     <td width="50%"><img src="docs/screenshots/tong-ket.jpg" alt="Bảng tổng kết năm 2026: 2.718 giờ ngồi máy, 1.050 cốc cà phê, 3.904 km xe máy và các con số khác" /><br />Tổng kết năm</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/tu-lai.jpg" alt="Chế độ tự lái: xe máy chạy 78 km/h về phía cột sáng vàng đánh dấu Hồ Gươm, có bản đồ nhỏ, đồng hồ tốc độ và thông báo có khách đặt xe" /><br />Tự lái: bản đồ nhỏ, đồng hồ tốc độ, cột sáng ở điểm chưa ghé</td>
+    <td width="50%"><img src="docs/screenshots/xe-om.jpg" alt="Nhân vật chở một vị khách đội mũ bảo hiểm vàng ngồi sau xe, phía trước là cột sáng xanh ở điểm trả khách" /><br />Chạy xe ôm: chở khách tới điểm trả</td>
+  </tr>
 </table>
 
 ## Chạy
@@ -109,6 +115,7 @@ Thêm tham số vào địa chỉ trang:
 | `&aqi=180` | Ép chỉ số không khí AQI (0–500). |
 | `&season=noel` | Ép trang trí theo mùa: `noel`, `tet`, `trungthu`, `cohoa`, hoặc `none` để tắt. |
 | `&nvim=ts` | Mở ngay một buổi code trong neovim: `ts`, `tsx`, `py`, `go`, `codex`, `exporter`, `yaml`, `md`. |
+| `&drive=1` | Vào thẳng chế độ tự lái. |
 
 Trên giao diện: bấm hoặc giữ và kéo trên thanh thời gian để tua qua cả ngày (rê chuột để xem trước giờ
 và hoạt động ở đó), nút tốc độ để tua, "Bây giờ" để về giờ thật, "Toàn cảnh" để xem bản đồ, "Terminal"
@@ -116,6 +123,17 @@ và hoạt động ở đó), nút tốc độ để tua, "Bây giờ" để v�
 Trên điện thoại: kéo một ngón để xoay, chụm hai ngón để phóng to thu nhỏ, nút ⚙️ mở bảng tốc độ, lựa
 chọn ngày nghỉ và các tính năng dưới đây.
 
+- 🛵 **Tự lái**: bấm nút "Tự lái" hoặc phím `G` để tự cầm lái xe máy, lịch trong ngày tạm gác lại (đang đi xe
+  máy trên phố thì cầm lái luôn từ chỗ xe đang chạy). Máy tính lái bằng `W` `A` `S` `D` hoặc phím mũi tên, `Space`
+  bấm còi, `Esc` thôi lái; điện thoại có cần điều khiển ở góc dưới trái và nút còi bên phải. Bản đồ nhỏ chỉ vị
+  trí xe, mũi tên cạnh đồng hồ tốc độ chỉ hướng tới chỗ cần đi. Trời, thời tiết, xe cộ và đèn giao thông vẫn
+  chạy như thường: vượt đèn đỏ là bị nhắc, quá 60 km/h thì đồng hồ báo đỏ.
+- 📍 **Hộ chiếu Hà Nội**: 12 điểm để ghé lúc tự lái (phòng trọ, văn phòng, quán quen, Hồ Gươm, Hồ Tây, Cột cờ,
+  Thủ Lệ, cầu Long Biên, bên kia sông Hồng…). Điểm chưa ghé có cột sáng vàng, tới nơi là được đóng dấu. Điểm đã
+  ghé, số km đã lái và tiền xe ôm lưu ngay trên trình duyệt.
+- 🙋 **Chạy xe ôm**: lúc tự lái, cứ một lát lại có khách đặt xe. Tới cột sáng xanh, dừng cạnh khách đang vẫy bên
+  vỉa hè để đón, chở tới điểm trả rồi dừng lại để nhận tiền (mở cuốc 12k, mỗi km thêm 11k). Cả cuốc không vượt
+  đèn đỏ, không va vỉa hè thì khách thưởng thêm 5k.
 - 📋 **Lịch hôm nay**: danh sách hoạt động trong ngày kèm giờ, giờ mặt trời mọc / lặn và tuần trăng. Bấm
   một dòng để nhảy tới, mũi tên để sang ngày trước / sau, bấm vào ngày để chọn ngày bất kỳ.
 - 📸 **Bưu thiếp**: chụp cảnh hiện tại (không kèm giao diện) thành tấm thiếp có giờ, hoạt động, tem và dấu
@@ -148,8 +166,8 @@ Bấm vào đồ vật và người trong cảnh thì có phản ứng: nhân v�
 xe bấm còi, màn hình mở terminal.
 
 Phím tắt: `←` `→` hoạt động trước / sau, `1`–`4` tốc độ, `N` bây giờ, `M` bản đồ, `T` terminal,
-`L` lịch hôm nay, `P` chụp bưu thiếp, `C` điện ảnh, `D` tua cả ngày, `B` sổ tem, `S` âm thanh, `R` radio, `Y` tổng kết năm, `H` ẩn giao
-diện, `?` bảng trợ giúp, `Esc` đóng lớp đang mở.
+`G` tự lái, `L` lịch hôm nay, `P` chụp bưu thiếp, `C` điện ảnh, `D` tua cả ngày, `B` sổ tem, `S` âm thanh, `R` radio, `Y` tổng kết năm, `H` ẩn giao
+diện, `?` bảng trợ giúp, `Esc` đóng lớp đang mở. Lúc tự lái các phím chữ là tay lái, chỉ còn `M`, `P`, `H`, `?` và `Esc` giữ nghĩa cũ.
 
 Bấm nút 🔇 ở góc trên bên phải để bật âm thanh nền: tiếng xe cộ và còi ngoài phố, tiếng máy xe khi đi
 đường, tiếng mưa, tiếng gõ phím, chuông báo khi có sự cố, tiếng rì rầm ở quán cà phê, tiếng dế ban
@@ -172,6 +190,10 @@ chọn cho lần sau.
   bàng lá đỏ tháng 12–1. Tên mùa hiện trong bảng lịch.
 - Cầu vồng hiện trong chừng 25 phút sau cơn mưa, khi trời còn nắng và mặt trời chưa lên quá cao. Ngoài đời cầu vồng
   nằm đối diện mặt trời; ở đây nó được đặt trước ống kính để góc máy nào cũng thấy.
+- Tự lái (`src/world/drive.ts`, `driveRun.ts`, `fares.ts`): xe chỉ chạy trong lòng đường, chạm vỉa hè thì trượt
+  dọc theo mép chứ không leo lên; máy quay bám sau lưng nhưng luôn ở sát tim đường để tán cây không che. Xe khác
+  tự dạt ra khi lại gần nên không có va chạm. Vào chế độ này thì tốc độ tua trở về 1× và sổ tem tạm ngừng tính, vì
+  nhân vật không còn làm theo lịch.
 - Tiêu đề thẻ trình duyệt đổi theo việc đang làm và giờ, ví dụ "💻 Làm việc ở văn phòng · 15:00".
 - Sét cách nhau ít nhất 8 giây và mỗi lần nháy tối đa hai cái; máy bật "giảm chuyển động" thì sét và
   pháo hoa chỉ sáng nhẹ.

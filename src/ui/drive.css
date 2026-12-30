@@ -1,0 +1,405 @@
+/*
+ * Giao diện lúc tự lái (xem `Drive.tsx`). Nạp sau `responsive.css` và `extras.css`.
+ * Máy tính: bản đồ nhỏ ở góc dưới trái, đồng hồ tốc độ ở giữa, gợi ý phím ở góc dưới phải.
+ * Cảm ứng : cần điều khiển ở góc dưới trái, còi ở góc dưới phải, bản đồ nhỏ dời lên dưới hàng nút.
+ */
+
+/* Lịch trong ngày tạm gác lại: ẩn thẻ trạng thái, thanh thời gian và những nút không dùng được lúc lái. */
+.hud-drive .bottom,
+.hud-drive .btn-nodrive {
+  display: none;
+}
+
+.btn-drive {
+  position: relative;
+}
+
+.btn-new {
+  color: #fff;
+  background: var(--accent);
+  animation: bob 1.2s ease-in-out infinite;
+}
+
+.drive {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.drive-map {
+  position: absolute;
+  left: var(--edge-l);
+  bottom: var(--edge-b);
+  width: 226px;
+  padding: 8px;
+}
+
+.drive-map canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  border: 2px solid var(--line);
+}
+
+.drive-pass {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.drive-pass span {
+  color: var(--soft);
+  font-weight: 600;
+}
+
+.drive-chips {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.drive-chip {
+  filter: grayscale(1);
+  opacity: 0.3;
+  cursor: default;
+}
+
+.drive-chip-on {
+  filter: none;
+  opacity: 1;
+}
+
+.drive-dash {
+  position: absolute;
+  left: 50%;
+  bottom: var(--edge-b);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 268px;
+  max-width: calc(100% - 2 * var(--pad));
+  padding: 8px 16px 8px 12px;
+}
+
+.drive-speed {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 64px;
+  padding: 2px 8px;
+  border: 3px solid var(--line);
+  border-radius: 14px;
+  background: var(--chip);
+  transition: background 0.2s;
+}
+
+.drive-speed b {
+  font-size: 34px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.drive-speed small {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--soft);
+}
+
+.drive-fast {
+  background: var(--accent);
+  color: #fff;
+}
+
+.drive-fast small {
+  color: #fff;
+}
+
+.drive-info {
+  min-width: 0;
+}
+
+.drive-where {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.drive-goal {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+/* Mũi tên chỉ về điểm chưa ghé gần nhất, quay theo hướng mũi xe. */
+.drive-arrow {
+  flex: none;
+  width: 0;
+  height: 0;
+  border: 6px solid transparent;
+  border-top-width: 0;
+  border-bottom: 12px solid var(--accent);
+  transition: transform 0.12s linear;
+}
+
+.drive-keys {
+  position: absolute;
+  right: var(--edge-r);
+  bottom: var(--edge-b);
+  display: grid;
+  gap: 5px;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.drive-keys kbd {
+  display: inline-block;
+  min-width: 20px;
+  margin-right: 2px;
+  padding: 0 5px;
+  font: inherit;
+  font-weight: 800;
+  text-align: center;
+  background: var(--chip);
+  border: 2px solid var(--line);
+  border-radius: 6px;
+}
+
+.drive-toast {
+  position: absolute;
+  top: calc(var(--edge-t) + 78px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 24px);
+  padding: 8px 18px 8px 12px;
+  color: var(--ink);
+  background: #ffe29a;
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 0 5px 0 rgba(43, 45, 66, 0.9);
+  transform: translateX(-50%);
+  animation: drive-pop 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+.drive-toast-red {
+  background: #ffd9d6;
+}
+
+.drive-toast-done,
+.drive-toast-cash {
+  background: #b8f0c2;
+}
+
+.drive-toast-fare {
+  background: #c8eefb;
+}
+
+.drive-toast-emoji {
+  font-size: 30px;
+  line-height: 1;
+}
+
+.drive-toast-text {
+  display: grid;
+  line-height: 1.15;
+}
+
+.drive-toast-text b {
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.drive-toast-text small {
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+@keyframes drive-pop {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-14px) scale(0.8);
+  }
+}
+
+/* Tên điểm nổi phía trên cột sáng khi xe tới gần. */
+.drive-pin {
+  font-size: 15px;
+  background: #ffd23f;
+  border-width: 3px;
+}
+
+.drive-pin-fare {
+  background: #4cc9f0;
+}
+
+.drive-arrow-fare {
+  border-bottom-color: #1d9bd1;
+}
+
+.drive-goal b {
+  color: var(--text);
+}
+
+.drive-stick,
+.drive-horn {
+  display: none;
+}
+
+/* Cửa sổ hẹp trên máy tính: bỏ gợi ý phím, đồng hồ tốc độ dạt sang phải cho khỏi đè lên bản đồ nhỏ. */
+@media (max-width: 800px) {
+  .drive-keys {
+    display: none;
+  }
+
+  .drive-dash {
+    left: auto;
+    right: var(--edge-r);
+    transform: none;
+    min-width: 0;
+  }
+}
+
+/* ---------- Màn hình cảm ứng ---------- */
+
+@media (pointer: coarse) {
+  .drive-keys {
+    display: none;
+  }
+
+  .drive-stick {
+    display: block;
+    position: absolute;
+    left: calc(var(--edge-l) + 10px);
+    bottom: calc(var(--edge-b) + 14px);
+    width: 132px;
+    height: 132px;
+    border: 3px solid var(--line);
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--paper) 55%, transparent);
+    box-shadow: 0 4px 0 var(--shadow);
+    pointer-events: auto;
+    touch-action: none;
+  }
+
+  .drive-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 58px;
+    height: 58px;
+    margin: -29px 0 0 -29px;
+    border: 3px solid var(--line);
+    border-radius: 50%;
+    background: var(--accent);
+    pointer-events: none;
+  }
+
+  .drive-horn {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    right: calc(var(--edge-r) + 14px);
+    bottom: calc(var(--edge-b) + 42px);
+    width: 76px;
+    height: 76px;
+    padding: 0;
+    font-size: 32px;
+    line-height: 1;
+    background: var(--paper);
+    border: 3px solid var(--line);
+    border-radius: 50%;
+    box-shadow: 0 4px 0 var(--shadow);
+    touch-action: none;
+  }
+
+  .drive-horn:active {
+    transform: translateY(3px);
+    box-shadow: 0 1px 0 var(--shadow);
+  }
+
+  .drive-map {
+    left: auto;
+    bottom: auto;
+    right: var(--edge-r);
+    top: calc(var(--edge-t) + 54px);
+    width: 150px;
+    padding: 5px;
+  }
+
+  .drive-map canvas {
+    border-radius: 8px;
+  }
+
+  .drive-pass {
+    margin-top: 3px;
+    font-size: 12px;
+  }
+
+  .drive-pass-km,
+  .drive-chips {
+    display: none;
+  }
+
+  /* Dọc: đồng hồ tốc độ nằm giữa, phía trên cần điều khiển. Ngang: nằm giữa hai tay. */
+  .drive-dash {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    min-width: 0;
+    gap: 10px;
+    padding: 6px 12px 6px 8px;
+  }
+
+  .drive-speed b {
+    font-size: 28px;
+  }
+
+  .drive-where {
+    font-size: 16px;
+  }
+
+  .drive-goal {
+    font-size: 13px;
+  }
+}
+
+@media (pointer: coarse) and (orientation: portrait) {
+  .drive-dash {
+    bottom: calc(var(--edge-b) + 164px);
+  }
+
+  /* Hàng trên đã kín chỗ (đồng hồ bên trái, bản đồ nhỏ bên phải): thông báo hiện ngay bên dưới. */
+  .drive-toast {
+    top: calc(var(--edge-t) + 190px);
+  }
+}
+
+/* Màn hình ngang thấp: hàng trên cùng cao hơn một chút nên bản đồ nhỏ lùi xuống theo. */
+@media (pointer: coarse) and (max-height: 520px) and (min-width: 560px) {
+  .drive-map {
+    top: calc(var(--edge-t) + 66px);
+    width: 132px;
+  }
+
+  .drive-toast {
+    top: calc(var(--edge-t) + 66px);
+  }
+}

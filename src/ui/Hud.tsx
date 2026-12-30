@@ -15,6 +15,7 @@ import { stage } from '../core/stage';
 import { DAY_S, fmtClock, fmtDate, fmtDuration, startOfHanoiDay } from '../core/time';
 import { terms } from '../terminal/engine';
 import { STAMPS } from '../core/stamps';
+import { DriveHud } from './Drive';
 import { whereLabel } from './labels';
 import { Phone } from './Phone';
 import { installApp } from '../pwa';
@@ -122,6 +123,9 @@ export function Hud() {
   const speed = useApp((s) => s.speed);
   const weekend = useApp((s) => s.weekend);
   const overview = useApp((s) => s.overview);
+  const drive = useApp((s) => s.drive);
+  /** Chưa ghé điểm nào: người xem chưa thử tự lái, gắn nhãn "mới" lên nút cho dễ thấy. */
+  const driveNew = useApp((s) => Object.keys(s.checkins).length === 0);
   const hidden = useApp((s) => s.hudHidden || s.cinema);
   const planOpen = useApp((s) => s.planOpen);
   const stampsOpen = useApp((s) => s.stampsOpen);
@@ -129,7 +133,7 @@ export function Hud() {
   const radio = useApp((s) => s.radio);
   const installable = useApp((s) => s.installable);
   const sound = useApp((s) => s.sound);
-  const { setSpeed, goLive, setWeekend, setOverview, setTermOpen, setHelpOpen, setPlanOpen, setCinema, setStampsOpen, startLapse, setRadio } = useApp.getState();
+  const { setSpeed, goLive, setWeekend, setOverview, setTermOpen, setHelpOpen, setPlanOpen, setCinema, setStampsOpen, startLapse, setRadio, setDrive } = useApp.getState();
   /** Giao diện tối khi trời tối. Hai ngưỡng khác nhau để không nhấp nháy lúc chạng vạng. */
   const [night, setNight] = useState(false);
   /** Vài giây đầu: các thẻ trượt vào sau màn hình chào. Gỡ lớp này đi để lần hiện lại sau (phím H) không chạy lại. */
@@ -176,7 +180,7 @@ export function Hud() {
     const h = window.innerHeight;
     let top = 0;
     let bottom = 0;
-    el.querySelectorAll<HTMLElement>('.clock-card, .top-right, .status-card, .timeline-card').forEach((node) => {
+    el.querySelectorAll<HTMLElement>('.clock-card, .top-right, .status-card, .timeline-card, .drive-dash').forEach((node) => {
       const box = node.getBoundingClientRect();
       if (box.height === 0) return;
       if (box.top + box.height / 2 < h / 2) top = Math.max(top, box.bottom);
@@ -192,7 +196,7 @@ export function Hud() {
   const live = isLive();
   const air = airLevel(env.aqi);
   // Tiêu đề thẻ trình duyệt: đang làm gì, mấy giờ. Chỉ ghi lại khi chữ đổi (mỗi phút một lần).
-  const title = `${meta.emoji} ${meta.label} · ${fmtClock(r.time.secOfDay)} · ${ME.name}'s life`;
+  const title = `${drive ? '🛵 Tự lái dạo phố' : `${meta.emoji} ${meta.label}`} · ${fmtClock(r.time.secOfDay)} · ${ME.name}'s life`;
   useEffect(() => {
     document.title = title;
   }, [title]);
@@ -204,7 +208,7 @@ export function Hud() {
   const lunar = useMemo(() => solarToLunar(r.time.dayIndex), [r.time.dayIndex]);
 
   return (
-    <div className={`hud ${hidden ? 'hud-hidden' : ''} ${entering ? 'hud-enter' : ''}`} ref={root}>
+    <div className={`hud ${hidden ? 'hud-hidden' : ''} ${entering ? 'hud-enter' : ''} ${drive ? 'hud-drive' : ''}`} ref={root}>
       <div className="card clock-card">
         <div className="clock-time">
           {fmtClock(r.time.secOfDay)}
@@ -255,25 +259,30 @@ export function Hud() {
 
       <div className="top-right">
         {/* Màn hình nhỏ chỉ hiện biểu tượng (.btn-label bị ẩn), nên mỗi nút cần aria-label. */}
+        <button className={`btn btn-drive ${drive ? 'btn-on' : ''}`} onClick={() => setDrive(!drive)} title={drive ? 'Thôi lái, quay về lịch trong ngày (Esc)' : 'Tự cầm lái xe máy dạo quanh Hà Nội (G)'} aria-label={drive ? 'Thôi lái' : 'Tự lái xe máy'} aria-pressed={drive}>
+          <span className="btn-emoji">{drive ? '🏁' : '🛵'}</span>
+          <span className="btn-label">{drive ? ' Thôi lái' : ' Tự lái'}</span>
+          {driveNew && !drive && <span className="btn-count btn-new">mới</span>}
+        </button>
         <button className={`btn ${overview ? 'btn-on' : ''}`} onClick={() => setOverview(!overview)} aria-label={overview ? 'Về cảnh chính' : 'Toàn cảnh'}>
           <span className="btn-emoji">{overview ? '🎬' : '🗺️'}</span>
           <span className="btn-label">{overview ? ' Về cảnh chính' : ' Toàn cảnh'}</span>
         </button>
-        <button className="btn" onClick={() => setTermOpen(true)} disabled={!stage.term} aria-label="Terminal">
+        <button className="btn btn-nodrive" onClick={() => setTermOpen(true)} disabled={!stage.term} aria-label="Terminal">
           <span className="btn-emoji">💻</span>
           <span className="btn-label"> Terminal</span>
         </button>
         {/* Ba nút dưới đây chỉ hiện trên máy tính; màn hình nhỏ có hàng tương ứng trong bảng ⚙️. */}
-        <button className={`btn btn-icon btn-extra ${planOpen ? 'btn-on' : ''}`} onClick={() => setPlanOpen(!planOpen)} title="Lịch hôm nay (L)" aria-label="Lịch hôm nay" aria-pressed={planOpen}>
+        <button className={`btn btn-icon btn-extra btn-nodrive ${planOpen ? 'btn-on' : ''}`} onClick={() => setPlanOpen(!planOpen)} title="Lịch hôm nay (L)" aria-label="Lịch hôm nay" aria-pressed={planOpen}>
           📋
         </button>
         <button className="btn btn-icon btn-extra" onClick={() => void takePhoto()} title="Chụp bưu thiếp (P)" aria-label="Chụp bưu thiếp">
           📸
         </button>
-        <button className="btn btn-icon btn-extra" onClick={() => setCinema(true)} title="Chế độ điện ảnh (C)" aria-label="Chế độ điện ảnh">
+        <button className="btn btn-icon btn-extra btn-nodrive" onClick={() => setCinema(true)} title="Chế độ điện ảnh (C)" aria-label="Chế độ điện ảnh">
           🎥
         </button>
-        <button className={`btn btn-icon btn-extra btn-stamps ${stampsOpen ? 'btn-on' : ''}`} onClick={() => setStampsOpen(!stampsOpen)} title="Sổ tem (B)" aria-label={`Sổ tem, đã có ${stampCount} trên ${STAMPS.length}`} aria-pressed={stampsOpen}>
+        <button className={`btn btn-icon btn-extra btn-stamps btn-nodrive ${stampsOpen ? 'btn-on' : ''}`} onClick={() => setStampsOpen(!stampsOpen)} title="Sổ tem (B)" aria-label={`Sổ tem, đã có ${stampCount} trên ${STAMPS.length}`} aria-pressed={stampsOpen}>
           📒{stampCount > 0 && <span className="btn-count">{stampCount}</span>}
         </button>
         <SoundToggle />
@@ -403,6 +412,7 @@ export function Hud() {
         </div>
         <Timeline r={r} />
       </div>
+      {drive && <DriveHud />}
     </div>
   );
 }
