@@ -103,11 +103,14 @@ function Fireflies() {
 const FALLING = 170;
 const OUTDOOR = new Set<Scene>(['city', 'road', 'lunch', 'que', 'lake', 'beer']);
 const LOOK: Record<FallingKind, { colors: string[]; size: number; speed: number }> = {
-  petals: { colors: ['#ffc2d4', '#ff9ebb', '#ffe0ea', '#ffb3c8'], size: 0.13, speed: 0.75 },
-  leaves: { colors: ['#f2b134', '#e8871e', '#d9a520', '#c96f1a', '#f6c453'], size: 0.21, speed: 1.15 },
+  petals: { colors: ['#ffc2d4', '#ff9ebb', '#ffe0ea', '#ffb3c8'], size: 0.06, speed: 0.75 },
+  leaves: { colors: ['#f2b134', '#e8871e', '#d9a520', '#c96f1a', '#f6c453'], size: 0.11, speed: 1.15 },
 };
 
-/** Cánh đào mùa xuân và lá vàng mùa thu rơi quanh nhân vật ở các cảnh ngoài trời. */
+/**
+ * Cánh đào mùa xuân và lá vàng mùa thu rơi quanh nhân vật ở các cảnh ngoài trời.
+ * Hình gốc dài 2 đơn vị nên `size` 0.06 là cánh hoa dài cỡ 12 cm; trên phố camera ở xa hơn nên phóng to thêm.
+ */
 function Falling() {
   const overview = useApp((s) => s.overview);
   const data = useMemo(() => {
@@ -147,7 +150,7 @@ function Falling() {
       const y = (1 - fall) * height;
       _p.set(stage.focus.x + s.x * radius + Math.sin(t * 0.9 * s.v + s.a) * 0.8 - y * 0.12, y, stage.focus.z + s.z * radius + Math.cos(t * 0.7 * s.v + s.a) * 0.6);
       _q.setFromEuler(_e.set(t * s.spin + s.a, s.a + t * 0.3, Math.sin(t * s.spin * 0.7 + s.a) * 1.2));
-      data.mesh.setMatrixAt(i, _m.compose(_p, _q, _s.setScalar(look.size * (0.75 + s.tint * 0.5) * (wide ? 1.35 : 1))));
+      data.mesh.setMatrixAt(i, _m.compose(_p, _q, _s.setScalar(look.size * (0.75 + s.tint * 0.5) * (wide ? 1.7 : 1))));
     });
     data.mesh.instanceMatrix.needsUpdate = true;
   });
