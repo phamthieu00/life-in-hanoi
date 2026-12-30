@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { HOLD_TICKS, STAMPS, advance, matching, parseAlbum, type Moment } from './stamps';
 
-const base: Moment = { activity: 'relax', hour: 14, rain: 0, storm: 0, fog: 0, night: 0, sunLow: false, fireworks: false, moon: 0.2, season: null, lunarDay: 9, lunarMonth: 5, stop: '', fixed: 0, petting: false };
+const base: Moment = { activity: 'relax', hour: 14, rain: 0, storm: 0, fog: 0, night: 0, sunLow: false, fireworks: false, moon: 0.2, season: null, lunarDay: 9, lunarMonth: 5, stop: '', fixed: 0, petting: false, heat: 0, vendor: false, dragonflies: false, radio: false };
 
 describe('STAMPS', () => {
-  it('mã không trùng, đủ 24 tem cho lưới 6 × 4', () => {
+  it('mã không trùng, đủ 30 tem cho lưới 6 × 5', () => {
     expect(new Set(STAMPS.map((s) => s.id)).size).toBe(STAMPS.length);
-    expect(STAMPS).toHaveLength(24);
+    expect(STAMPS).toHaveLength(30);
   });
 
   it('một buổi chiều bình thường không được tem nào', () => {
@@ -22,7 +22,8 @@ describe('STAMPS', () => {
     expect(matching({ ...base, night: 0, hour: 12, moon: 0.5 })).toEqual([]);
     expect(matching({ ...base, activity: 'chuctet', lunarDay: 1, lunarMonth: 1, season: 'tet' })).toEqual(['tet']);
     expect(matching({ ...base, hour: 17.6, sunLow: true, night: 0.2 })).toEqual(['hoang-hon']);
-    expect(matching({ ...base, hour: 6, sunLow: true, night: 0.2 })).toEqual([]);
+    // Mặt trời thấp buổi sáng là bình minh, không phải hoàng hôn.
+    expect(matching({ ...base, hour: 6, sunLow: true, night: 0.2 })).toEqual(['binh-minh']);
   });
 
   it('tem chụp ảnh không tự rơi vào tay', () => {
@@ -53,5 +54,17 @@ describe('parseAlbum', () => {
     expect(parseAlbum('{oops')).toEqual({});
     expect(parseAlbum('[1,2]')).toEqual({});
     expect(parseAlbum('{"mua": 123, "la": 5, "giong": "x"}')).toEqual({ mua: 123 });
+  });
+
+  it('tem của đợt mới: bình minh, nắng nóng, chuồn chuồn, hàng rong, radio, tăng ca', () => {
+    expect(matching({ ...base, sunLow: true, hour: 6 })).toContain('binh-minh');
+    expect(matching({ ...base, sunLow: true, hour: 18 })).not.toContain('binh-minh');
+    expect(matching({ ...base, heat: 0.8 })).toContain('nang-nong');
+    expect(matching({ ...base, dragonflies: true })).toContain('chuon-chuon');
+    expect(matching({ ...base, vendor: true })).toContain('hang-rong');
+    expect(matching({ ...base, radio: true })).toContain('lo-fi');
+    expect(matching({ ...base, activity: 'work', hour: 19.5 })).toContain('tang-ca');
+    expect(matching({ ...base, activity: 'work', hour: 18.8 })).not.toContain('tang-ca');
+    expect(matching(base)).toEqual([]);
   });
 });

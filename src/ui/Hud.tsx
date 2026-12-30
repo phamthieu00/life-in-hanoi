@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { trackAt } from '../audio/lofi';
 import { SoundToggle } from '../audio/SoundToggle';
 import { ACT_META } from '../config/schedule';
 import { skyStrip } from '../core/almanac';
@@ -14,6 +15,7 @@ import { terms } from '../terminal/engine';
 import { STAMPS } from '../core/stamps';
 import { whereLabel } from './labels';
 import { Phone } from './Phone';
+import { installApp } from '../pwa';
 import { takePhoto } from './photo';
 import { SPEEDS } from './shortcuts';
 import { hudInsets } from './viewport';
@@ -122,7 +124,10 @@ export function Hud() {
   const planOpen = useApp((s) => s.planOpen);
   const stampsOpen = useApp((s) => s.stampsOpen);
   const stampCount = useApp((s) => Object.keys(s.stamps).length);
-  const { setSpeed, goLive, setWeekend, setOverview, setTermOpen, setHelpOpen, setPlanOpen, setCinema, setStampsOpen, startLapse } = useApp.getState();
+  const radio = useApp((s) => s.radio);
+  const installable = useApp((s) => s.installable);
+  const sound = useApp((s) => s.sound);
+  const { setSpeed, goLive, setWeekend, setOverview, setTermOpen, setHelpOpen, setPlanOpen, setCinema, setStampsOpen, startLapse, setRadio } = useApp.getState();
   /** Giao diện tối khi trời tối. Hai ngưỡng khác nhau để không nhấp nháy lúc chạng vạng. */
   const [night, setNight] = useState(false);
   /** Vài giây đầu: các thẻ trượt vào sau màn hình chào. Gỡ lớp này đi để lần hiện lại sau (phím H) không chạy lại. */
@@ -268,6 +273,25 @@ export function Hud() {
       <div className="bottom">
         <div className="bottom-row">
           <div className={`card status-card ${incident ? 'status-alert' : ''} ${ride ? 'status-riding' : ''}`} style={{ borderColor: meta.color }}>
+            {/* Radio trong phòng đang mở (lúc ngồi máy hoặc đọc sách): tên bản đang phát, bấm để tắt / bật. */}
+            {stage.flags.radio && !overview && (
+              <button
+                className={`radio-pill ${radio ? '' : 'radio-off'}`}
+                onClick={() => setRadio(!radio)}
+                aria-pressed={radio}
+                title={!radio ? 'Bật radio (R)' : sound ? 'Tắt radio (R)' : 'Bật 🔊 để nghe · bấm để tắt radio (R)'}
+              >
+                <span>📻</span>
+                <span className="radio-name">{radio ? trackAt(simNow()).name : 'Radio đang tắt'}</span>
+                {radio && (
+                  <span className={`radio-bars ${sound ? '' : 'radio-mute'}`} aria-hidden="true">
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                )}
+              </button>
+            )}
             <div className="status-emoji" style={{ background: meta.color }}>
               {/* Viền sáng chạy quanh ô: hoạt động này đã đi được bao nhiêu phần. */}
               <svg className="status-ring" viewBox="0 0 58 58" aria-hidden="true">
@@ -351,6 +375,11 @@ export function Hud() {
               <button className="chip" onClick={() => (setPanel(false), setStampsOpen(true))}>
                 📒 Sổ tem {stampCount}/{STAMPS.length}
               </button>
+              {installable && (
+                <button className="chip" onClick={() => (setPanel(false), void installApp())}>
+                  📲 Cài ứng dụng
+                </button>
+              )}
             </div>
             <div className="stats">
               <span title="Số lệnh đã gõ trong phiên này">⌨️ {commands} lệnh</span>

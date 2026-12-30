@@ -20,6 +20,8 @@ export interface MixInput {
   summer?: number;
   /** Bếp lửa ngoài sân đang cháy (nồi bánh chưng). */
   fire?: boolean;
+  /** Radio trong phòng đang mở (lúc ngồi máy hoặc đọc sách). */
+  radio?: boolean;
 }
 
 /**
@@ -49,6 +51,8 @@ export interface Mix {
   booms: number;
   /** Độ to của tiếng sấm (0 – 1); dưới 0.6 là nghe từ trong nhà. */
   thunder: number;
+  /** Nhạc lo-fi từ chiếc radio trong phòng. */
+  radio: number;
 }
 
 export const SILENT: Mix = {
@@ -70,6 +74,7 @@ export const SILENT: Mix = {
   meows: 0,
   booms: 0,
   thunder: 0,
+  radio: 0,
 };
 
 /** Tốc độ xe (đơn vị bản đồ mỗi giây) ứng với lúc chạy nhanh nhất. */
@@ -194,6 +199,7 @@ export function computeMix(i: MixInput): Mix {
       m.sizzle = i.cooking ? 1 : 0;
       m.purr = i.petting ? 1 : 0;
       m.meows = i.petting ? 0.09 : 0;
+      m.radio = i.radio ? 1 : 0;
   }
 
   m.rain = rain ** 0.7 * (outdoor ? 1 : 0.4);
@@ -213,7 +219,7 @@ export function computeMix(i: MixInput): Mix {
     m.crickets *= hush;
     m.cicadas *= hush;
     m.thunder *= 0.3;
-    m.office = m.murmur = m.sizzle = m.purr = m.engine = 0;
+    m.office = m.murmur = m.sizzle = m.purr = m.engine = m.radio = 0;
     m.horns = m.passes = m.clinks = m.meows = m.booms = 0;
   }
   return m;

@@ -6,7 +6,8 @@ import { solarToLunar, type LunarDate } from '../core/holidays';
 import { moonPhase } from '../core/moon';
 import { resolve } from '../core/schedule';
 import { activeSeason } from '../core/season';
-import { stage } from '../core/stage';
+import { realNow } from '../core/reactions';
+import { isStudio, stage } from '../core/stage';
 import { STAMPS, advance, matching, type Moment, type Stamp } from '../core/stamps';
 import { terms } from '../terminal/engine';
 
@@ -43,6 +44,10 @@ function momentNow(): Moment {
     stop: stage.ride?.reason ?? '',
     fixed: terms.office.stats.fixed + terms.home.stats.fixed + terms.cafe.stats.fixed,
     petting: stage.flags.petting,
+    heat: env.heat,
+    vendor: !app.overview && realNow() < stage.vendor.until,
+    dragonflies: env.omen > 0.3 && !app.overview && !isStudio(stage.scene) && stage.scene !== 'road',
+    radio: stage.flags.radio && app.radio && !app.overview,
   };
 }
 

@@ -1,0 +1,16 @@
+{
+  "name": "Quang Thiều's life",
+  "short_name": "Life in Hanoi",
+  "description": "Mô phỏng 3D một ngày ở Hà Nội, chạy theo giờ thật: đi xe máy giữa phố, code trong neovim, ăn phở, uống trà đá.",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#7cc4f5",
+  "theme_color": "#7cc4f5",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

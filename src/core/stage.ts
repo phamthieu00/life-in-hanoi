@@ -38,6 +38,8 @@ export const stage = {
     /** Trận cầu lông đang diễn ra; cả bàn đang nâng cốc. */
     rally: false,
     toast: false,
+    /** Radio trong phòng đang mở: lúc ngồi máy ở nhà hoặc đọc sách. */
+    radio: false,
   },
   /** Quốc lộ về quê: quãng đường đã đi, tổng quãng đường, chỗ quán nước, chiều đi và đồ buộc sau xe. Null khi không ở trên quốc lộ. */
   road: null as null | { s: number; length: number; rest: number; toQue: boolean; load: 'bag' | 'tet' | 'gifts' },
@@ -50,6 +52,8 @@ export const stage = {
   userActiveAt: -1e9,
   status: '',
   bubble: '',
+  /** Hàng rong vừa đi ngang gần nhân vật: loại gì, và còn tính tới lúc nào (giây, theo `realNow`). */
+  vendor: { kind: '', until: 0 } as { kind: string; until: number },
   /** Bong bóng đang là một giấc mơ (vẽ kiểu đám mây suy nghĩ). */
   dream: false,
   ride: null as null | {

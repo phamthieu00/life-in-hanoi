@@ -19,3 +19,9 @@ export const lanternsUp = (season: Season | null): boolean => season === 'tet' |
 
 /** Đom đóm ở quê và bên hồ, những đêm ấm (tháng 4 – 10). */
 export const firefliesOut = (month: number): boolean => month >= 4 && month <= 10;
+
+/**
+ * "Chuồn chuồn bay thấp thì mưa": những tháng ấm (4 – 10), ban ngày, lúc trời sắp mưa thì chuồn chuồn sà xuống sát mặt đất.
+ * `soon` là mức sắp mưa 0 – 1 (xem `rainSoon`), `night` là độ tối của trời.
+ */
+export const dragonfliesLow = (soon: number, month: number, night: number): number => (month >= 4 && month <= 10 && night < 0.4 ? soon : 0);

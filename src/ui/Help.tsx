@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../core/clock';
 import { reactions } from '../core/reactions';
+import { installApp } from '../pwa';
 import { HELP } from './shortcuts';
 import { COARSE } from './viewport';
 
@@ -53,6 +54,7 @@ export function Help() {
   const open = useApp((s) => s.helpOpen);
   const hidden = useApp((s) => s.hudHidden);
   const cinema = useApp((s) => s.cinema);
+  const installable = useApp((s) => s.installable);
   const { setHelpOpen } = useApp.getState();
   return (
     <>
@@ -75,6 +77,14 @@ export function Help() {
               ))}
             </dl>
             <p>Trong cảnh, bấm được vào người, con vật, đèn, màn hình, xe, cốc, chậu cây.</p>
+            {installable && (
+              <p>
+                <button className="chip" onClick={() => void installApp()}>
+                  📲 Cài như ứng dụng
+                </button>{' '}
+                để mở nhanh từ màn hình chính và xem được cả khi mất mạng.
+              </p>
+            )}
           </div>
         </div>
       )}

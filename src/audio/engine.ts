@@ -1,10 +1,12 @@
-import { useApp } from '../core/clock';
+import { simNow, useApp } from '../core/clock';
 import { env } from '../core/env';
 import { burstsBetween, fireClock } from '../core/fireworks';
 import { thunderBetween } from '../core/lightning';
 import { stage } from '../core/stage';
 import type { Term, TermMood } from '../terminal/engine';
+import { BEATS, barNotes, trackAt } from './lofi';
 import { cicadaSeason, computeMix, type Mix } from './mix';
+import { crackle, playNote, type RadioKit } from './radio';
 import { alarm, bark, boom, chain, clink, filter, gain, horn, jingle, keyClick, loop, meow, pluck, smack, noiseBuffer, osc, passBy, rustle, thunder, type KeyKind } from './synth';
 
 /**
@@ -34,6 +36,9 @@ const LEVEL: Record<Layer, number> = {
   purr: 0.1,
 };
 const MASTER = 0.7;
+const RADIO_LEVEL = 0.15;
+/** Xếp nốt trước chừng này giây để nhịp không vấp khi khung hình chậm. */
+const RADIO_AHEAD = 0.6;
 const HORN_LEVEL = 0.14;
 const PASS_LEVEL = 0.5;
 const KEY_LEVEL = 0.16;
@@ -66,6 +71,9 @@ interface Graph {
   /** Nhánh tiếng lẻ, tắt hẳn khi tua nhanh. */
   fx: GainNode;
   layers: Record<Layer, GainNode>;
+  /** Âm lượng của radio và bộ đồ nghề để phát từng nốt. */
+  radio: GainNode;
+  radioKit: RadioKit;
   rainLp: BiquadFilterNode;
   engOsc: OscillatorNode;
   engOsc2: OscillatorNode;
@@ -234,7 +242,16 @@ function build(Ctor: AudioContextCtor, debug: boolean): Graph {
   chain(osc(ctx, 'sawtooth', 26.5), filter(ctx, 'highpass', 70), filter(ctx, 'lowpass', 420, 0.8), purr, layers.purr);
   lfo(ctx, 0.42, 0.45, purr.gain);
 
-  return { ctx, master, fx, layers, rainLp, engOsc, engOsc2, engLp, white, pink, pre, post };
+  // Radio lo-fi: mọi nốt đi qua bộ lọc làm ấm tiếng, cộng tiếng xì nhẹ của băng từ và cao độ trôi rất chậm.
+  const radio = gain(ctx, 0);
+  const radioIn = filter(ctx, 'lowpass', 3400, 0.5);
+  chain(radioIn, filter(ctx, 'highpass', 55), radio, bus);
+  chain(loop(ctx, pink), filter(ctx, 'highpass', 2800, 0.5), gain(ctx, 0.06), radio);
+  const wow = gain(ctx, 7);
+  osc(ctx, 'sine', 0.55).connect(wow);
+  const radioKit: RadioKit = { ctx, dest: radioIn, noise: white, wow };
+
+  return { ctx, master, fx, layers, radio, radioKit, rainLp, engOsc, engOsc2, engLp, white, pink, pre, post };
 }
 
 export interface Level {
@@ -265,6 +282,10 @@ class AudioEngine {
   private boomAt = 0;
   private thunderAt = 0;
   private note = 3;
+  /** Radio: ô nhịp kế tiếp bắt đầu lúc nào (giờ của AudioContext), là ô thứ mấy, của bản nào. */
+  private barAt = 0;
+  private bar = 0;
+  private track = NaN;
   /** Mức trộn gần nhất và mức ép tay (chỉ dùng khi kiểm thử). */
   lastMix: Mix | null = null;
   override: Partial<Mix> | null = null;
@@ -477,6 +498,7 @@ class AudioEngine {
         fire: stage.flags.que === 'boil',
         storm: env.storm,
         summer: cicadaSeason(env.doy),
+        radio: stage.flags.radio && app.radio,
       });
       const mix = this.override ? { ...computed, ...this.override } : computed;
       this.lastMix = mix;
@@ -490,11 +512,36 @@ class AudioEngine {
       this.glide(g.engOsc2.frequency, fire * 2.008, t, 0.3);
       this.glide(g.engLp.frequency, 300 + 1300 * mix.rev, t, 0.3);
       this.glide(g.fx.gain, fast ? 0 : 1, t, 0.12);
+      this.glide(g.radio.gain, fast ? 0 : mix.radio * RADIO_LEVEL, t, 0.7);
+      this.tune(g, mix.radio > 0 && !fast, t);
 
       if (!fast) this.oneShots(g, mix, step, t);
     }
 
     this.terminal(g, t, !fast && !app.overview, app.termOpen);
+  }
+
+  /** Radio đang mở thì xếp sẵn các ô nhịp sắp tới của bản đang phát. */
+  private tune(g: Graph, on: boolean, t: number): void {
+    if (!on) {
+      this.barAt = 0;
+      return;
+    }
+    const track = trackAt(simNow());
+    if (track.seed !== this.track) {
+      this.track = track.seed;
+      this.bar = 0;
+    }
+    // Vừa mở (hoặc vừa quay lại thẻ): bắt đầu ngay, không phát bù những ô đã lỡ.
+    if (this.barAt < t) this.barAt = t + 0.12;
+    const beat = 60 / track.bpm;
+    while (this.barAt < t + RADIO_AHEAD) {
+      for (const n of barNotes(track, this.bar)) playNote(g.radioKit, n, this.barAt + n.at * beat, beat, 1);
+      for (let i = 0; i < 3; i++) if (Math.random() < 0.6) crackle(g.radioKit, this.barAt + Math.random() * BEATS * beat, rnd(0.05, 0.2));
+      this.barAt += BEATS * beat;
+      this.bar++;
+      this.count('bar');
+    }
   }
 
   /** Đếm ngược tới tiếng lẻ kế tiếp; `rate` là số lần trung bình mỗi giây. */

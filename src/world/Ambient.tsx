@@ -291,13 +291,109 @@ function Floaters() {
   );
 }
 
-/** Những thứ bay lượn làm nền: chim, diều, bóng bay, đèn trời. */
+const FLIES = 14;
+const FLY_COLORS = ['#e63946', '#f77f00', '#e63946', '#2a9d8f', '#f4a261', '#3a86ff'];
+/** Bay lượn trong vòng bấy nhiêu quanh nhân vật, ở độ cao thấp (đúng như câu "bay thấp thì mưa"). */
+const FLY_RING: [number, number] = [1.3, 4.4];
+const FLY_HEIGHT: [number, number] = [0.45, 1.7];
+const _from = new THREE.Vector3();
+const _to = new THREE.Vector3();
+
+/** Điểm đậu thứ `k` của con chuồn chuồn `i`, so với nhân vật. */
+function flyPoint(i: number, k: number, out: THREE.Vector3): THREE.Vector3 {
+  const a = hash2(i * 131 + k, 801) * Math.PI * 2;
+  const r = lerp(FLY_RING[0], FLY_RING[1], hash2(i * 131 + k, 803));
+  return out.set(Math.cos(a) * r, lerp(FLY_HEIGHT[0], FLY_HEIGHT[1], hash2(i * 131 + k, 805)), Math.sin(a) * r);
+}
+
+/**
+ * Chuồn chuồn bay thấp quanh nhân vật lúc trời sắp mưa (xem `env.omen`). Chỉ có ở cảnh ngoài trời.
+ * Mỗi con lao một đoạn ngắn rồi lơ lửng tại chỗ, đúng kiểu bay của chuồn chuồn.
+ */
+function Dragonflies() {
+  const overview = useApp((s) => s.overview);
+  const set = useMemo(() => {
+    const body = bake([
+      { g: G.cyl(0.013, 0.006, 0.24, 6), c: '#ffffff', p: [0, 0, -0.11], r: [Math.PI / 2, 0, 0] },
+      { g: G.ball(0.03, 8, 6), c: '#ffffff', p: [0, 0, 0.03], s: [1, 1, 1.5] },
+      { g: G.ball(0.024, 8, 6), c: '#3a3350', p: [0, 0.004, 0.085] },
+    ]);
+    const bodies = new THREE.InstancedMesh(body, new THREE.MeshToonMaterial({ vertexColors: true, gradientMap }), FLIES);
+    // Bốn cánh mỏng trong suốt: hai cánh trước dài, hai cánh sau ngắn hơn một chút.
+    const wing = new Float32Array(4 * 9);
+    [
+      [1, 0.045, 0.2],
+      [-1, 0.045, 0.2],
+      [1, -0.01, 0.17],
+      [-1, -0.01, 0.17],
+    ].forEach(([side, z, span], n) => wing.set([0, 0.012, z + 0.022, 0, 0.012, z - 0.022, side * span, 0.02, z - 0.012], n * 9));
+    const wingGeo = new THREE.BufferGeometry();
+    wingGeo.setAttribute('position', new THREE.BufferAttribute(wing, 3));
+    const wings = new THREE.InstancedMesh(wingGeo, new THREE.MeshBasicMaterial({ color: '#e8f6ff', transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }), FLIES);
+    for (let i = 0; i < FLIES; i++) bodies.setColorAt(i, _col.set(FLY_COLORS[i % FLY_COLORS.length]));
+    for (const m of [bodies, wings]) {
+      m.frustumCulled = false;
+      m.castShadow = false;
+      m.receiveShadow = false;
+      m.visible = false;
+    }
+    return { bodies, wings, pos: Array.from({ length: FLIES }, () => new THREE.Vector3()), yaw: new Float32Array(FLIES), live: false };
+  }, []);
+
+  useFrame((state, delta) => {
+    const on = env.omen > 0.05 && !overview && !isStudio(stage.scene) && stage.scene !== 'road';
+    set.bodies.visible = set.wings.visible = on;
+    if (!on) {
+      set.live = false;
+      return;
+    }
+    const t = state.clock.elapsedTime;
+    const count = Math.max(1, Math.round(FLIES * Math.min(1, env.omen * 1.2)));
+    const chase = set.live ? 1 - Math.exp(-Math.min(delta, 0.1) * 2.6) : 1;
+    set.live = true;
+    for (let i = 0; i < FLIES; i++) {
+      const hop = 1.5 + hash2(i, 807) * 1.6;
+      const turn = t / hop + hash2(i, 809) * 7;
+      const k = Math.floor(turn);
+      const u = turn - k;
+      flyPoint(i, k - 1, _from);
+      flyPoint(i, k, _to);
+      // Lao nhanh trong phần đầu của mỗi nhịp, phần còn lại lơ lửng và rung nhẹ.
+      const dash = smoothstep(0, 0.32, u);
+      _p.copy(_from).lerp(_to, dash);
+      _p.x += Math.sin(t * 5.3 + i * 1.9) * 0.05;
+      _p.y += Math.sin(t * 4.1 + i * 2.7) * 0.06;
+      _p.add(stage.heroPos);
+      // Nhân vật đang đi thì đàn chuồn chuồn bám theo, hơi tụt lại phía sau.
+      set.pos[i].lerp(_p, chase);
+      if (dash < 1) set.yaw[i] = Math.atan2(_to.x - _from.x, _to.z - _from.z);
+      const shown = i < count ? 1.7 : 0;
+      _q.setFromEuler(_e.set(0, set.yaw[i], Math.sin(t * 3 + i) * 0.12, 'YXZ'));
+      set.bodies.setMatrixAt(i, _m.compose(set.pos[i], _q, _s.setScalar(shown)));
+      // Cánh đập nhanh hơn tốc độ khung hình, nên chỉ cần đổi góc qua lại là đủ thấy nhoè.
+      _q.setFromEuler(_e.set(0, set.yaw[i], Math.sin(t * 61 + i * 2.3) * 0.55, 'YXZ'));
+      set.wings.setMatrixAt(i, _m.compose(set.pos[i], _q, _s.setScalar(shown)));
+    }
+    set.bodies.instanceMatrix.needsUpdate = true;
+    set.wings.instanceMatrix.needsUpdate = true;
+  });
+
+  return (
+    <>
+      <primitive object={set.bodies} />
+      <primitive object={set.wings} />
+    </>
+  );
+}
+
+/** Những thứ bay lượn làm nền: chim, diều, bóng bay, đèn trời, chuồn chuồn. */
 export function Ambient() {
   return (
     <>
       <Flock />
       <Kites />
       <Floaters />
+      <Dragonflies />
     </>
   );
 }

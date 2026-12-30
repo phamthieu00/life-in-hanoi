@@ -1,4 +1,4 @@
-import { lunarToSolar, solarToLunar, type LunarDate } from './holidays';
+import { holidayName, lunarToSolar, solarToLunar, type LunarDate } from './holidays';
 
 const DAY_MS = 86_400_000;
 const CAN = ['Giáp', 'Ất', 'Bính', 'Đinh', 'Mậu', 'Kỷ', 'Canh', 'Tân', 'Nhâm', 'Quý'];
@@ -66,3 +66,38 @@ export function upcoming(dayIndex: number): Countdown[] {
 
 /** "hôm nay", "ngày mai", "còn 38 ngày". */
 export const leftLabel = (left: number): string => (left === 0 ? 'hôm nay' : left === 1 ? 'ngày mai' : `còn ${left} ngày`);
+
+/** Một tờ lịch blốc treo tường. */
+export interface CalendarPage {
+  /** "THÁNG 12 · 2026". */
+  head: string;
+  day: number;
+  /** "THỨ TƯ", "CHỦ NHẬT". */
+  weekday: string;
+  /** Ngày âm, và dòng "tháng Một · năm Bính Ngọ". */
+  lunarDay: number;
+  lunarLine: string;
+  /** Chủ nhật và ngày lễ in màu đỏ. */
+  red: boolean;
+  /** Tên ngày lễ hoặc dịp đáng nhớ của hôm nay, rỗng nếu là ngày thường. */
+  note: string;
+}
+
+const WEEKDAYS = ['CHỦ NHẬT', 'THỨ HAI', 'THỨ BA', 'THỨ TƯ', 'THỨ NĂM', 'THỨ SÁU', 'THỨ BẢY'];
+
+/** Tờ lịch của một ngày (chỉ số ngày dương lịch tính từ 1970). */
+export function calendarPage(dayIndex: number): CalendarPage {
+  const d = new Date(dayIndex * DAY_MS);
+  const l = solarToLunar(dayIndex);
+  const holiday = holidayName(dayIndex);
+  const occasion = occasionsOf(d.getUTCFullYear()).find((o) => o.day === dayIndex);
+  return {
+    head: `THÁNG ${d.getUTCMonth() + 1} · ${d.getUTCFullYear()}`,
+    day: d.getUTCDate(),
+    weekday: WEEKDAYS[d.getUTCDay()],
+    lunarDay: l.day,
+    lunarLine: `tháng ${monthName(l.month)}${l.leap ? ' nhuận' : ''} · năm ${canChi(l.year)}`,
+    red: d.getUTCDay() === 0 || holiday !== null,
+    note: holiday ?? occasion?.name ?? '',
+  };
+}

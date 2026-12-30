@@ -34,7 +34,7 @@ function edgesNear(x: number, z: number): number[] {
  * Khi xem cận cảnh, xe ở quá xa nhân vật được chuyển về các phố lân cận (ngoài tầm nhìn gần)
  * để phố quanh nhân vật luôn có xe mà không cần hàng nghìn chiếc cho cả thành phố.
  */
-function keepNear(a: Agent, x: number, z: number, all: readonly Agent[]): void {
+export function keepNear(a: Agent, x: number, z: number, all: readonly Agent[]): void {
   if (a.init && Math.hypot(a.x - x, a.z - z) < FAR) return;
   const near = edgesNear(x, z);
   if (near.length === 0) return;

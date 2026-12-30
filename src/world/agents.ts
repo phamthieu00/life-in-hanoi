@@ -121,7 +121,7 @@ export function advance(all: readonly Agent[], dt: number, signal: SignalAt, obs
 }
 
 /** Cập nhật vị trí và hướng hiển thị, làm mượt khi rẽ. */
-function place(a: Agent, dt: number): void {
+export function place(a: Agent, dt: number): void {
   const e = EDGES[a.edge];
   const dir = a.fwd ? 1 : -1;
   const dx = ((e.bx - e.ax) / e.len) * dir;

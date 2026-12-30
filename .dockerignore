@@ -1,5 +1,5 @@
 # Keep the build context to what the image build needs:
-# package.json, pnpm-lock.yaml, index.html, tsconfig.json, vite.config.ts, src/, public/, deploy/nginx/
+# package.json, pnpm-lock.yaml, index.html, tsconfig.json, vite.config.ts, build/, src/, public/, deploy/nginx/
 .git
 .github
 .gitignore

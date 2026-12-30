@@ -17,8 +17,9 @@ import { SAY_S, heroReply, heroSay, reactions, realNow } from '../core/reactions
 import { hash2 } from '../core/rng';
 import { planDay, resolve, type Resolved } from '../core/schedule';
 import { activeSeason, fireworksAt } from '../core/season';
-import { stage } from '../core/stage';
-import { weatherAt } from '../core/weather';
+import { isStudio, stage } from '../core/stage';
+import { dragonfliesLow } from '../core/ambient';
+import { rainSoon, weatherAt } from '../core/weather';
 import { lightningAt } from '../core/lightning';
 import { BEER_CAM, BEER_SPOTS, BeerSet } from '../sets/BeerSet';
 import { CAFE_CAM, CAFE_SPOTS, CafeSet } from '../sets/CafeSet';
@@ -39,12 +40,14 @@ import { Particles } from '../world/Particles';
 import { Backdrop } from '../world/Backdrop';
 import { City, SITES } from '../world/City';
 import { TRIP_KM, laneX, planHighway, type Highway } from '../world/highway';
-import { buildRoute, nodePos, placeNode, planRide, rideAt, routeNodes, sampleRoute, type RidePlan, type Route } from '../world/roadGraph';
+import { nodePos, placeNode, planRide, rideAt, sampleRoute, type RidePlan, type Route } from '../world/roadGraph';
 import { heroSignal, override } from '../world/signals';
 import { Sky } from '../world/Sky';
 import { TrafficLights } from '../world/TrafficLights';
 import { Traffic } from '../world/Traffic';
-import { planWalk, walkRoute } from '../world/walk';
+import { MAP_SCALE, routeFor, walkFor } from '../world/trips';
+import { planWalk } from '../world/walk';
+import { Vendors } from '../world/Vendors';
 import { Rain } from '../world/Weather';
 import { htmlPortal } from '../ui/portal';
 import { NO_FLAGS, beatFor } from './script';
@@ -84,31 +87,6 @@ const HERE: Partial<Record<Scene, string>> = { road: 'đang trên đường đi 
 /** Phố đi bộ không phải một toà nhà: ghim đặt ngay góc hồ. */
 const LAKE_POS = nodePos(placeNode(ME.lake));
 
-const walks = new Map<string, Route>();
-function walkFor(from: Spot, to: Spot): Route {
-  const key = `${from}>${to}`;
-  let route = walks.get(key);
-  if (!route) walks.set(key, (route = walkRoute(ME[from], ME[to])));
-  return route;
-}
-
-const routes = new Map<string, Route>();
-function routeFor(from: Spot, to: Spot): Route {
-  const key = `${from}>${to}`;
-  let route = routes.get(key);
-  if (!route) {
-    let nodes: number[];
-    if (from === 'home' && to === 'office') nodes = routeNodes(ME.home, ME.office, ME.commuteVia);
-    else if (from === 'office' && to === 'home') nodes = routeNodes(ME.home, ME.office, ME.commuteVia).reverse();
-    else if (from === 'home' && to === 'cafe') nodes = routeNodes(ME.home, ME.cafe, ME.cafeVia);
-    else if (from === 'cafe' && to === 'home') nodes = routeNodes(ME.home, ME.cafe, ME.cafeVia).reverse();
-    else nodes = routeNodes(ME[from], ME[to]);
-    route = buildRoute(nodes);
-    routes.set(key, route);
-  }
-  return route;
-}
-
 /** Giờ cao điểm sáng và chiều; đi chơi tối hoặc về muộn thì đường thoáng. */
 const isRushHour = (sec: number) => (sec > 7 * 3600 && sec < 10 * 3600) || (sec > 16.5 * 3600 && sec < 19.4 * 3600);
 
@@ -125,6 +103,18 @@ function ridePlan(r: Resolved, route: Route): RidePlan {
   return planCache;
 }
 
+/** Mức "sắp mưa" chỉ đổi theo từng phút mô phỏng, nên không cần tính lại mỗi khung hình. */
+let soonKey = '';
+let soonCache = 0;
+function soonAt(ms: number, live: boolean): number {
+  const key = `${Math.floor(ms / 30_000)}|${live}`;
+  if (key !== soonKey) {
+    soonKey = key;
+    soonCache = rainSoon(ms, live);
+  }
+  return soonCache;
+}
+
 let highwayKey = '';
 let highwayCache: Highway | null = null;
 function highwayFor(r: Resolved): Highway {
@@ -136,8 +126,6 @@ function highwayFor(r: Resolved): Highway {
   return highwayCache;
 }
 
-/** Bản đồ Hà Nội được thu nhỏ khoảng 1:3 so với thực tế, nên tốc độ hiển thị nhân lên cho giống thật. */
-const MAP_SCALE = 3;
 
 function Bubble() {
   const [text, setText] = useState('');
@@ -210,6 +198,7 @@ export function Director() {
     env.rainTarget = weather.rain;
     env.fogTarget = weather.fog;
     env.stormTarget = weather.storm;
+    env.omenTarget = dragonfliesLow(soonAt(ms, isLive()), r.time.month, env.night);
     env.temp = weather.temp;
     env.fireworks = fireworksAt(ms) !== null;
     const glow = env.fireworks ? glowAt(fireClock()) : null;
@@ -258,6 +247,8 @@ export function Director() {
     const g = hero.current!;
     if (beat.scene === now) {
       Object.assign(stage.flags, NO_FLAGS, beat.flags);
+      // Ngồi máy ở nhà hoặc đọc sách thì mở radio.
+      stage.flags.radio = now === 'room' && (beat.pose === 'read' || beat.term === 'home');
       heroCtl.pose = beat.pose;
       heroCtl.mood = beat.mood;
       heroCtl.prop = beat.prop;
@@ -452,7 +443,9 @@ export function Director() {
       const slot = Math.floor(t / 13);
       const bubbles = term?.editor && beat.pose === 'type' ? term.editor.bubbles : beat.bubbles;
       const show = t - slot * 13 < 5.5 && bubbles.length > 0 && beat.scene === now;
-      stage.bubble = show ? bubbles[Math.floor(hash2(slot, 5) * bubbles.length)] : '';
+      // Ngoài trời lúc sắp mưa: cứ hai lượt thì một lượt để ý tới đàn chuồn chuồn.
+      const omen = env.omen > 0.3 && !isStudio(now) && now !== 'road' && slot % 2 === 0;
+      stage.bubble = !show ? '' : omen ? 'Chuồn chuồn bay thấp… sắp mưa rồi' : bubbles[Math.floor(hash2(slot, 5) * bubbles.length)];
     }
     if (!stage.flags.asleep || reply) stage.dream = false;
     const spotNow = SPOTS[now][stage.heroSpot];
@@ -503,6 +496,7 @@ export function Director() {
       {!overview && scene === 'beer' && <BeerSet />}
       <City visible={overview || scene === 'city'} />
       <Traffic visible={overview || scene === 'city'} />
+      <Vendors visible={overview || scene === 'city'} />
       <TrafficLights visible={overview || scene === 'city'} />
 
       <group ref={hero}>

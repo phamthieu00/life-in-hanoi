@@ -40,7 +40,15 @@ lông, dạo phố đi bộ Hồ Gươm hay ra quán bia với bạn; Tết thì
   </tr>
   <tr>
     <td width="50%"><img src="docs/screenshots/tin-nhan.jpg" alt="Thông báo tin nhắn của mẹ hiện dưới thẻ đồng hồ lúc nhân vật đang nấu bữa sáng, kèm thông báo vừa nhận tem Sương sớm" /><br />Mẹ nhắn hỏi thăm buổi sáng</td>
-    <td width="50%"><img src="docs/screenshots/so-tem.jpg" alt="Sổ tem với 13 trên 24 con tem viền răng cưa đã sưu tầm" /><br />Sổ tem những khoảnh khắc đã bắt gặp</td>
+    <td width="50%"><img src="docs/screenshots/so-tem.jpg" alt="Sổ tem với 17 trên 30 con tem viền răng cưa đã sưu tầm" /><br />Sổ tem những khoảnh khắc đã bắt gặp</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/phong-tro.jpg" alt="Phòng trọ buổi tối: chiếc radio trên bàn thấp đang phát nhạc, lịch blốc treo tường ghi ngày 30, tên bài nhạc hiện trên thẻ trạng thái" /><br />Radio lo-fi và lịch blốc trong phòng trọ</td>
+    <td width="50%"><img src="docs/screenshots/hang-rong.jpg" alt="Người bán hàng rong đội nón lá gánh hai thúng vải đỏ đi ngang quán phở vỉa hè" /><br />Gánh hàng rong ghé qua quán</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/chuon-chuon.jpg" alt="Đàn chuồn chuồn bay thấp quanh nhân vật đang chạy xe máy trên phố" /><br />Chuồn chuồn bay thấp, sắp mưa</td>
+    <td width="50%"><img src="docs/screenshots/so-lieu.jpg" alt="Thẻ Số liệu trong bảng lịch: số giờ ngồi máy, số cốc cà phê, số km đi xe máy và đi bộ" /><br />Số liệu trong ngày</td>
   </tr>
 </table>
 
@@ -66,6 +74,9 @@ pnpm build      # kiểm tra kiểu + build ra thư mục dist/
 | Câu trả lời khi bấm vào nhân vật | `src/core/reactions.ts` |
 | Người nhắn tin (mẹ, sếp, bạn…) và nội dung tin nhắn | `CONTACTS` và các danh sách câu trong `src/core/messages.ts` |
 | Các con tem và điều kiện nhận | `STAMPS` trong `src/core/stamps.ts` |
+| Hàng rong: giờ nào ra phố, hoa và quả theo tháng, lời rao | `src/core/vendors.ts` |
+| Tên bài, nhịp và vòng hợp âm của radio lo-fi | `src/audio/lofi.ts` |
+| Các dòng trong thẻ "Số liệu" | `src/core/stats.ts` |
 | Câu thoại, dáng và chỗ đứng theo từng hoạt động | `src/director/script.ts` |
 
 Các khu có thể chọn (khoá `home`, `office`, `cafe` trong `me.ts`): `cau_giay`, `ba_dinh`, `dong_da`,
@@ -82,7 +93,7 @@ Thêm tham số vào địa chỉ trang:
 | `&speed=60` | Tua nhanh (tối đa 3600 lần). |
 | `&weekend=cafe` | Ép ngày nghỉ làm một việc: `home`, `cafe`, `badminton`, `lake`, `beer`, `que`, hoặc `auto`. |
 | `&rain=1` | Ép trời mưa (`0` là tạnh). |
-| `&weather=fog` | Ép thời tiết: `fog` (sương mù), `storm` (giông sét), `heat` (nắng nóng), `clear` (trời quang). |
+| `&weather=fog` | Ép thời tiết: `fog` (sương mù), `storm` (giông sét), `heat` (nắng nóng), `soon` (sắp mưa, chuồn chuồn bay thấp), `clear` (trời quang). |
 | `&season=noel` | Ép trang trí theo mùa: `noel`, `tet`, `trungthu`, `cohoa`, hoặc `none` để tắt. |
 | `&nvim=ts` | Mở ngay một buổi code trong neovim: `ts`, `tsx`, `py`, `go`, `codex`, `exporter`, `yaml`, `md`. |
 
@@ -99,7 +110,7 @@ chọn ngày nghỉ và các tính năng dưới đây.
 - 🎥 **Điện ảnh**: ẩn giao diện, thêm hai dải đen và dòng chú thích, máy quay tự lượn chậm quanh cảnh.
 - ⏩ **Tua cả ngày**: xem trọn một ngày, từ lúc thức dậy tới lúc đi ngủ, trong chừng hai phút ở chế độ điện ảnh
   rồi tự quay về đúng chỗ cũ. Bấm trong bảng lịch, trong chế độ điện ảnh, hoặc phím `D`.
-- 📒 **Sổ tem**: 24 con tem cho những khoảnh khắc đã bắt gặp (chờ đèn đỏ, cơn giông, đêm rằm, pháo hoa, mùng
+- 📒 **Sổ tem**: 30 con tem cho những khoảnh khắc đã bắt gặp (chờ đèn đỏ, cơn giông, đêm rằm, pháo hoa, mùng
   một Tết…). Bắt gặp chừng hai giây là được tem; tem chưa có thì kèm gợi ý để dùng thanh thời gian đi săn. Sổ
   lưu ngay trên trình duyệt.
 - 💬 **Tin nhắn**: điện thoại của nhân vật nhận tin trong ngày, khớp với lịch hôm đó: mẹ hỏi ăn cơm chưa, sếp
@@ -107,17 +118,26 @@ chọn ngày nghỉ và các tính năng dưới đây.
   cả ngày nằm trong thẻ "Tin nhắn" của bảng lịch.
 - 🗓️ **Âm lịch**: thẻ đồng hồ có ngày âm và năm can chi; bảng lịch đếm ngược tới dịp lễ gần nhất và tới Tết, có
   nút 🔗 chép liên kết mở lại đúng khoảnh khắc đang xem.
+- 📊 **Số liệu**: thẻ thứ ba của bảng lịch đếm ngày hôm đó tới lúc đang xem: số giờ ngồi máy, số cốc cà phê, số
+  km đi xe máy và đi bộ, số phút vận động, đọc sách, nấu ăn, giờ ngủ. Số km tính từ đúng quãng đường nhân vật
+  đi trên bản đồ.
+- 📻 **Radio lo-fi**: chiếc radio trên bàn thấp trong phòng trọ tự phát nhạc lúc code và đọc sách buổi tối. Nhạc
+  được tổng hợp ngay trên trình duyệt, cứ bốn phút đổi một bài; tên bài hiện trên thẻ trạng thái. Bấm vào
+  radio, vào tên bài hoặc phím `R` để tắt / bật (cần bật âm thanh 🔇 trước mới nghe được).
+- 📲 **Cài như ứng dụng**: trên Chrome, Edge hoặc Android bấm "Cài ứng dụng" trong bảng ⚙️ hoặc bảng trợ giúp;
+  trên iPhone dùng Chia sẻ → "Thêm vào MH chính". Sau lần mở đầu tiên trang chạy được cả khi mất mạng (lúc đó
+  thời tiết chuyển sang mô phỏng).
 
 Bấm vào đồ vật và người trong cảnh thì có phản ứng: nhân vật vẫy tay trả lời, mèo kêu, đèn bật tắt,
 xe bấm còi, màn hình mở terminal.
 
 Phím tắt: `←` `→` hoạt động trước / sau, `1`–`4` tốc độ, `N` bây giờ, `M` bản đồ, `T` terminal,
-`L` lịch hôm nay, `P` chụp bưu thiếp, `C` điện ảnh, `D` tua cả ngày, `B` sổ tem, `S` âm thanh, `H` ẩn giao
+`L` lịch hôm nay, `P` chụp bưu thiếp, `C` điện ảnh, `D` tua cả ngày, `B` sổ tem, `S` âm thanh, `R` radio, `H` ẩn giao
 diện, `?` bảng trợ giúp, `Esc` đóng lớp đang mở.
 
 Bấm nút 🔇 ở góc trên bên phải để bật âm thanh nền: tiếng xe cộ và còi ngoài phố, tiếng máy xe khi đi
 đường, tiếng mưa, tiếng gõ phím, chuông báo khi có sự cố, tiếng rì rầm ở quán cà phê, tiếng dế ban
-đêm, tiếng ve mùa hè, tiếng sấm và pháo hoa. Toàn bộ được tổng hợp bằng Web Audio, không dùng tệp âm thanh; mặc định tắt và trang nhớ lựa
+đêm, tiếng ve mùa hè, tiếng sấm và pháo hoa, nhạc lo-fi từ chiếc radio trong phòng. Toàn bộ được tổng hợp bằng Web Audio, không dùng tệp âm thanh; mặc định tắt và trang nhớ lựa
 chọn cho lần sau.
 
 ## Ghi chú
@@ -142,6 +162,12 @@ chọn cho lần sau.
   bóng bay lạc, diều chiều hè (tháng 4–9), đom đóm ở quê và bên hồ đêm ấm (tháng 4–10), cánh đào rơi dịp
   Tết và tháng 2–3, lá vàng tháng 10–11, đèn trời đêm Tết và Trung Thu. Máy bật "giảm chuyển động" thì
   không có sao băng và các thẻ không trượt vào lúc mở trang.
+- Hàng rong (`src/world/Vendors.tsx`): xe đạp chở hoa, xe bánh mì và gánh hàng đi lẫn trong phố, thỉnh thoảng
+  ghé qua quán ăn và quán bia; bấm vào thì nghe rao. Bánh mì đông nhất sáng sớm và chiều tối, hoa và quả đổi
+  theo tháng (tháng 6 vải thiều, giáp Tết đào quất), mưa to thì nghỉ bán.
+- Chuồn chuồn bay thấp quanh nhân vật khi sắp mưa: tháng 4–10, ban ngày, ngoài trời, trong vòng 40 phút trước
+  cơn mưa. Lúc xem giờ thật, "sắp mưa" lấy từ dự báo 15 phút một của Open-Meteo.
+- Lịch blốc treo tường trong phòng trọ ghi đúng ngày dương, thứ, ngày âm và tên dịp lễ của ngày đang xem.
 - Lúc ngủ nhân vật nằm mơ: bong bóng giấc mơ lấy từ những việc của ngày vừa qua (mơ thấy bug sau ngày đi làm,
   bát phở, quả cầu lông…), xem `src/core/dreams.ts`.
 - Ngày âm lịch tính bằng thuật toán của Hồ Ngọc Đức (`solarToLunar` trong `src/core/holidays.ts`), có cả tháng
@@ -151,7 +177,9 @@ chọn cho lần sau.
 ## Triển khai
 
 Trang là web tĩnh hoàn toàn (không có backend, không cần biến môi trường): `pnpm build` tạo ra thư
-mục `dist/`, đặt ở đâu cũng chạy được.
+mục `dist/`, đặt ở đâu cũng chạy được. Lúc build, `vite.config.ts` sinh thêm `dist/sw.js` (service worker từ
+`build/sw.template.js`) kèm danh sách tệp cần lưu sẵn để trang chạy khi mất mạng; service worker chỉ đăng ký ở
+bản build, không chạy lúc `pnpm dev`, và cần HTTPS (hoặc localhost).
 
 ### Cloudflare Pages
 

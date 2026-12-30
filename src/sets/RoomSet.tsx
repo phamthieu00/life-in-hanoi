@@ -30,6 +30,7 @@ import {
   type SpotDef,
 } from './common';
 import { LunchBox, RiceMeal } from './Meals';
+import { Radio, WallCalendar } from './RoomExtras';
 import { Fireworks } from '../world/Fireworks';
 import { RoomSeason, useFireworks, useSeason } from './Seasonal';
 
@@ -125,6 +126,7 @@ export function RoomSet() {
         <Laptop p={[1.0, 0.7, -2.0]} r={[0, Math.PI, 0]} />
       </group>
       <WindowPane p={[0.9, 1.95, -2.78]} size={[1.7, 1.1]} curtain="#ffc8dd" />
+      <WallCalendar p={[-0.45, 2.0, -2.77]} />
       {/* Pháo hoa ở xa, thu nhỏ vừa khung cửa sổ và ép dẹt sát mặt kính. */}
       {fireworks && <Fireworks p={[0.9, 1.42, -2.72]} s={[0.0045, 0.0055, 0.00005]} point={2.5} />}
 
@@ -249,6 +251,7 @@ export function RoomSet() {
         <LunchBox p={[2.9, 0.92, -2.2]} />
       </group>
       <Mug p={[0.75, 0.36, 1.05]} c="#bde0fe" drink="#d9a441" />
+      <Radio p={[0.02, 0.36, 1.13]} r={[0, 0.55, 0]} />
 
       {/* Cây to, kệ giày, mũ bảo hiểm, ba lô */}
       <Plant p={[-2.15, 0, 2.45]} kind="monstera" s={1.5} pot="#e76f51" />

@@ -18,7 +18,7 @@ export interface Lapse {
   live: boolean;
 }
 
-export type PlanTab = 'plan' | 'inbox';
+export type PlanTab = 'plan' | 'inbox' | 'stats';
 
 interface AppState {
   /** Mốc thời gian thật và thời gian mô phỏng tương ứng; giờ mô phỏng = anchorSim + (thật - anchorReal) × speed. */
@@ -30,6 +30,8 @@ interface AppState {
   termOpen: boolean;
   /** Người xem đã bật âm thanh (nhớ qua các lần mở trang). */
   sound: boolean;
+  /** Cho chiếc radio trong phòng phát nhạc (chỉ nghe được khi đã bật âm thanh). */
+  radio: boolean;
   hudHidden: boolean;
   helpOpen: boolean;
   /** Bảng lịch trong ngày đang mở. */
@@ -45,6 +47,8 @@ interface AppState {
   stampsOpen: boolean;
   /** Đang tua cả ngày (null nếu không). */
   lapse: Lapse | null;
+  /** Trình duyệt vừa cho biết trang cài được như một ứng dụng (xem `src/pwa.ts`). */
+  installable: boolean;
   setSpeed: (speed: number) => void;
   jumpTo: (ms: number) => void;
   goLive: () => void;
@@ -52,6 +56,7 @@ interface AppState {
   setOverview: (on: boolean) => void;
   setTermOpen: (on: boolean) => void;
   setSound: (on: boolean) => void;
+  setRadio: (on: boolean) => void;
   setHudHidden: (on: boolean) => void;
   setHelpOpen: (on: boolean) => void;
   setPlanOpen: (on: boolean) => void;
@@ -70,6 +75,14 @@ function savedSound(): boolean {
     return window.localStorage.getItem('sound') === '1';
   } catch {
     return false;
+  }
+}
+
+function savedRadio(): boolean {
+  try {
+    return window.localStorage.getItem('radio') !== '0';
+  } catch {
+    return true;
   }
 }
 
@@ -103,6 +116,7 @@ export const useApp = create<AppState>((set, get) => ({
   overview: false,
   termOpen: false,
   sound: savedSound(),
+  radio: savedRadio(),
   hudHidden: false,
   helpOpen: false,
   planOpen: false,
@@ -112,6 +126,7 @@ export const useApp = create<AppState>((set, get) => ({
   stamps: savedStamps(),
   stampsOpen: false,
   lapse: null,
+  installable: false,
   // Người xem tự đổi tốc độ hoặc nhảy giờ giữa lúc tua cả ngày: coi như đã cầm lái, không quay về chỗ cũ nữa.
   setSpeed: (speed) => set({ anchorSim: simNow(), anchorReal: Date.now(), speed, lapse: null }),
   jumpTo: (ms) => set({ anchorSim: ms, anchorReal: Date.now(), speed: get().lapse ? 1 : get().speed, lapse: null }),
@@ -136,6 +151,14 @@ export const useApp = create<AppState>((set, get) => ({
       // Không lưu được thì thôi, lựa chọn vẫn có hiệu lực trong phiên này.
     }
     set({ sound });
+  },
+  setRadio: (radio) => {
+    try {
+      window.localStorage.setItem('radio', radio ? '1' : '0');
+    } catch {
+      // Không lưu được thì thôi, lựa chọn vẫn có hiệu lực trong phiên này.
+    }
+    set({ radio });
   },
   setHudHidden: (hudHidden) => set({ hudHidden }),
   setHelpOpen: (helpOpen) => set({ helpOpen }),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_GAP, STRIKE_S, lightningAt, strikeIn, thunderBetween, thunderDelay } from './lightning';
 import { hanoi, hanoiMs } from './time';
-import { HEAT_TEMP, fromCode, parseForced, simulated } from './weather';
+import { HEAT_TEMP, SOON_MINUTES, fromCode, parseForced, simulated, simulatedSoon, soonFrom } from './weather';
 
 const HOUR = 3600_000;
 const YEAR = Array.from({ length: 365 * 24 }, (_, i) => hanoiMs(2027, 1, 1) + i * HOUR);
@@ -108,5 +108,47 @@ describe('sét', () => {
     const expected = strikes.filter((s) => s.at + thunderDelay(s) <= 14 * 300).length;
     expect(Math.abs(n - expected)).toBeLessThanOrEqual(1);
     for (const s of strikes) expect(thunderDelay(s)).toBeGreaterThan(0);
+  });
+});
+
+describe('sắp mưa', () => {
+  const STEP = 5 * 60_000;
+  const SUMMER = Array.from({ length: 60 * 288 }, (_, i) => hanoiMs(2027, 6, 1) + i * STEP);
+
+  it('đang mưa thì không còn là "sắp mưa"', () => {
+    for (const ms of SUMMER) if (simulated(ms).rain > 0) expect(simulatedSoon(ms)).toBe(0);
+  });
+
+  it('báo trước mọi cơn mưa, và chỉ báo khi mưa thật sự tới', () => {
+    let warned = 0;
+    for (let i = 1; i < SUMMER.length; i++) {
+      const ms = SUMMER[i];
+      const starts = simulated(ms).rain > 0 && simulated(SUMMER[i - 1]).rain === 0;
+      if (starts) expect(simulatedSoon(SUMMER[i - 1])).toBe(1);
+      const soon = simulatedSoon(ms);
+      expect(soon).toBeGreaterThanOrEqual(0);
+      expect(soon).toBeLessThanOrEqual(1);
+      if (soon > 0) {
+        warned++;
+        let rains = false;
+        for (let lead = 5; lead <= SOON_MINUTES; lead += 5) rains ||= simulated(ms + lead * 60_000).rain > 0;
+        expect(rains).toBe(true);
+      }
+    }
+    expect(warned).toBeGreaterThan(20);
+  });
+
+  it('càng gần cơn mưa càng rõ', () => {
+    const start = SUMMER.findIndex((ms, i) => i > 8 && simulated(ms).rain > 0 && SUMMER.slice(i - 8, i).every((m) => simulated(m).rain === 0));
+    expect(start).toBeGreaterThan(0);
+    expect(simulatedSoon(SUMMER[start - 1])).toBeGreaterThan(simulatedSoon(SUMMER[start - 6]));
+  });
+
+  it('dự báo thật: bỏ khung 15 phút hiện tại, chỉ xét ba khung sau', () => {
+    expect(soonFrom([0, 0, 0, 0])).toBe(0);
+    expect(soonFrom([2, 0, 0, 0])).toBe(0);
+    expect(soonFrom([0, 0, 0.4, 0])).toBe(1);
+    expect(soonFrom([0, 0.05, 0, 0])).toBe(0);
+    expect(soonFrom([])).toBe(0);
   });
 });

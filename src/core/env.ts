@@ -31,6 +31,9 @@ export const env = {
   fogTarget: 0,
   storm: 0,
   stormTarget: 0,
+  /** Điềm sắp mưa (chuồn chuồn bay thấp), đã làm mượt, 0 – 1. */
+  omen: 0,
+  omenTarget: 0,
   /** Độ gắt của nắng nóng, 0 – 1 (ban đêm bằng 0). */
   heat: 0,
   temp: null as number | null,
@@ -145,6 +148,7 @@ export function updateEnv(secOfDay: number, doy: number, dt: number): void {
   }
 
   const day = 1 - env.night;
+  env.omen += (env.omenTarget - env.omen) * k;
   env.storm += (env.stormTarget - env.storm) * k;
   if (env.storm > 0.01) {
     env.skyTop.lerp(STORM_TOP, env.storm * 0.8 * day);

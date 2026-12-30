@@ -110,4 +110,12 @@ describe('mức trộn âm thanh', () => {
     expect(computeMix({ ...base, hour: 22, night: 1, rain: 1 }).crickets).toBe(0);
     expect(computeMix({ ...base, hour: 12, night: 0 }).crickets).toBe(0);
   });
+
+  it('radio chỉ phát trong phòng, lúc còn thức', () => {
+    expect(computeMix({ ...base, scene: 'room', radio: true }).radio).toBe(1);
+    expect(computeMix({ ...base, scene: 'room' }).radio).toBe(0);
+    expect(computeMix({ ...base, scene: 'room', radio: true, asleep: true }).radio).toBe(0);
+    expect(computeMix({ ...base, scene: 'office', radio: true }).radio).toBe(0);
+    expect(computeMix({ ...base, scene: 'room', radio: true, overview: true }).radio).toBe(0);
+  });
 });

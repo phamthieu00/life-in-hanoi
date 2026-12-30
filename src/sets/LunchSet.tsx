@@ -9,6 +9,7 @@ import { stage } from '../core/stage';
 import { Ball, Box, Cone, Cyl, RBox } from '../toon/toon';
 import { Bowl, CeilingLamp, Npc, O, Poster, Steam, Stool, type CamDef, type SpotDef } from './common';
 import { LunchSeason, useSeason } from './Seasonal';
+import { PassingVendor } from '../world/Vendors';
 import { Awning, Glass, House, LowTable, Pavement, StreetTree } from './street';
 
 export const LUNCH_SPOTS: Record<string, SpotDef> = {
@@ -61,6 +62,7 @@ export function LunchSet() {
   return (
     <group>
       <Pavement />
+      <PassingVendor />
 
       {/* Dãy nhà phía sau */}
       <House x={-5.2} w={4.6} h={9.6} floors={3} seed={11} tint="#f8e6a8" />

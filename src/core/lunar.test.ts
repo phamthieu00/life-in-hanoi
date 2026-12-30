@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lunarToSolar, solarToLunar } from './holidays';
-import { canChi, leftLabel, lunarLabel, lunarLine, upcoming } from './lunar';
+import { calendarPage, canChi, leftLabel, lunarLabel, lunarLine, upcoming } from './lunar';
 import { TET_DATES } from './season';
 
 const day = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / 86400_000;
@@ -71,5 +71,31 @@ describe('upcoming', () => {
       expect(list.length).toBeGreaterThanOrEqual(1);
       for (const o of list) expect(o.left).toBeGreaterThanOrEqual(0);
     }
+  });
+});
+
+describe('calendarPage', () => {
+  it('ngày thường: in thứ, ngày dương và ngày âm', () => {
+    const p = calendarPage(day(2026, 12, 30));
+    expect(p.head).toBe('THÁNG 12 · 2026');
+    expect(p.day).toBe(30);
+    expect(p.weekday).toBe('THỨ TƯ');
+    expect(p.lunarDay).toBe(22);
+    expect(p.lunarLine).toBe('tháng 11 · năm Bính Ngọ');
+    expect(p.red).toBe(false);
+    expect(p.note).toBe('');
+  });
+
+  it('Chủ nhật và ngày lễ in đỏ, có ghi tên dịp', () => {
+    expect(calendarPage(day(2026, 12, 27)).red).toBe(true);
+    const tet = calendarPage(day(2027, 2, 6));
+    expect(tet.red).toBe(true);
+    expect(tet.lunarDay).toBe(1);
+    expect(tet.lunarLine).toBe('tháng Giêng · năm Đinh Mùi');
+    expect(tet.note).not.toBe('');
+    // Giáng sinh không được nghỉ nhưng vẫn ghi trên tờ lịch.
+    const noel = calendarPage(day(2026, 12, 25));
+    expect(noel.note).toBe('Giáng sinh');
+    expect(noel.red).toBe(false);
   });
 });

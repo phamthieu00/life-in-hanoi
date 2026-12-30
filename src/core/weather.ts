@@ -19,12 +19,14 @@ export const live = {
   rain: 0,
   fog: 0,
   storm: 0,
+  /** Dự báo có mưa trong 45 phút tới (0 hoặc 1). */
+  soon: 0,
   temp: null as number | null,
   fetchedAt: 0,
 };
 
 const URL =
-  'https://api.open-meteo.com/v1/forecast?latitude=21.03&longitude=105.85&current=temperature_2m,precipitation,weather_code&timezone=Asia%2FBangkok';
+  'https://api.open-meteo.com/v1/forecast?latitude=21.03&longitude=105.85&current=temperature_2m,precipitation,weather_code&minutely_15=precipitation&forecast_minutely_15=4&timezone=Asia%2FBangkok';
 
 const RAIN_CODES = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99]);
 const FOG_CODES = new Set([45, 48]);
@@ -37,6 +39,9 @@ export function fromCode(code: number, precipitation: number): Omit<Weather, 'te
   return { rain: raining ? Math.min(1, Math.max(storm ? 0.75 : 0.4, precipitation / 3)) : 0, fog: FOG_CODES.has(code) ? 1 : 0, storm };
 }
 
+/** Ba khung 15 phút sắp tới có khung nào mưa không. */
+export const soonFrom = (quarters: readonly number[]): number => (quarters.slice(1).some((mm) => mm > 0.1) ? 1 : 0);
+
 export async function fetchWeather(): Promise<void> {
   if (!ME.liveWeather) return;
   try {
@@ -44,11 +49,14 @@ export async function fetchWeather(): Promise<void> {
     if (!res.ok) return;
     const json = (await res.json()) as {
       current?: { temperature_2m?: number; precipitation?: number; weather_code?: number };
+      minutely_15?: { precipitation?: number[] };
     };
     const c = json.current;
     if (!c) return;
     Object.assign(live, fromCode(c.weather_code ?? -1, c.precipitation ?? 0));
     live.temp = typeof c.temperature_2m === 'number' ? c.temperature_2m : null;
+    // Phần tử đầu là 15 phút hiện tại; ba phần tử sau là 45 phút sắp tới.
+    live.soon = soonFrom(json.minutely_15?.precipitation ?? []);
     live.ok = true;
     live.fetchedAt = Date.now();
   } catch {
@@ -101,11 +109,13 @@ const FORCED: Record<string, Partial<Weather>> = {
   fog: { rain: 0, fog: 1, storm: 0 },
   storm: { rain: 0.9, fog: 0, storm: 1 },
   heat: { rain: 0, fog: 0, storm: 0, temp: 38 },
+  /** Trời đang tạnh nhưng sắp mưa (chuồn chuồn bay thấp). */
+  soon: { rain: 0, fog: 0, storm: 0 },
   clear: { rain: 0, fog: 0, storm: 0 },
 };
 
 /**
- * Ép thời tiết qua URL để xem thử: `?weather=fog|storm|heat|clear`, và `?rain=1` (mưa to), `?rain=0.5`, `?rain=0` (tạnh).
+ * Ép thời tiết qua URL để xem thử: `?weather=fog|storm|heat|clear|soon`, và `?rain=1` (mưa to), `?rain=0.5`, `?rain=0` (tạnh).
  * Có cả hai thì `rain` quyết định lượng mưa.
  */
 export function parseForced(search: string): Partial<Weather> {
@@ -121,10 +131,33 @@ export function parseForced(search: string): Partial<Weather> {
 }
 
 const forced = typeof window === 'undefined' ? {} : parseForced(window.location.search);
+/** `?weather=soon`: ép cảnh "sắp mưa" để xem thử. */
+export const forcedSoon = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('weather')?.trim().toLowerCase() === 'soon';
 
 /** Thời tiết tại thời điểm mô phỏng. `isLive` = đang chạy đúng giờ thật. */
 export function weatherAt(ms: number, isLive: boolean): Weather {
   const w = simulated(ms);
   const real = isLive && live.ok ? { rain: live.rain, fog: live.fog, storm: live.storm, temp: live.temp ?? w.temp } : w;
   return { ...real, ...forced };
+}
+
+/** Mưa tới trong vòng chừng này phút thì coi là "sắp mưa". */
+export const SOON_MINUTES = 40;
+
+/** Mưa mô phỏng sắp tới: 0 nếu đang mưa hoặc còn lâu mới mưa, càng gần cơn mưa càng về 1. */
+export function simulatedSoon(ms: number): number {
+  if (simulated(ms).rain > 0) return 0;
+  for (let lead = 5; lead <= SOON_MINUTES; lead += 5) {
+    if (simulated(ms + lead * 60_000).rain > 0) return 1 - (lead - 5) / (SOON_MINUTES * 2);
+  }
+  return 0;
+}
+
+/** Trời sắp mưa tới mức nào (0 – 1). Đang chạy giờ thật thì theo dự báo, còn lại theo thời tiết mô phỏng. */
+export function rainSoon(ms: number, isLive: boolean): number {
+  if (forcedSoon) return 1;
+  // Đã ép thời tiết qua URL thì lát nữa trời vẫn thế.
+  if (forced.rain !== undefined) return 0;
+  if (isLive && live.ok) return live.rain > 0.05 ? 0 : live.soon;
+  return simulatedSoon(ms);
 }

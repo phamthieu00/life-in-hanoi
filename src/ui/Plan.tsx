@@ -6,7 +6,9 @@ import { leftLabel, lunarLine, upcoming } from '../core/lunar';
 import { CONTACTS, arrived, messagesOf } from '../core/messages';
 import { moonName, moonPhase } from '../core/moon';
 import { resolve } from '../core/schedule';
+import { dayStats, fmtStat } from '../core/stats';
 import { DAY_S, fmtClock, fmtDate, fmtDuration, hanoiMs, startOfHanoiDay } from '../core/time';
+import { tripKm } from '../world/trips';
 import { whereLabel } from './labels';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -14,7 +16,7 @@ const pad = (n: number) => String(n).padStart(2, '0');
 /**
  * Bảng lịch của ngày đang xem: từng hoạt động kèm giờ, bấm vào để nhảy tới.
  * Có nút lùi / tới một ngày và ô chọn ngày bất kỳ; giờ trong ngày được giữ nguyên khi đổi ngày.
- * Thẻ thứ hai là hộp tin nhắn của ngày đó (xem `src/core/messages.ts`).
+ * Thẻ thứ hai là hộp tin nhắn của ngày đó (xem `src/core/messages.ts`), thẻ thứ ba là số liệu trong ngày (`src/core/stats.ts`).
  */
 export function Plan() {
   const open = useApp((s) => s.planOpen);
@@ -55,6 +57,7 @@ export function Plan() {
     if (m) jumpTo(hanoiMs(+m[1], +m[2], +m[3]) + r.time.secOfDay * 1000);
   };
   const got = arrived(inbox, r.time.secOfDay);
+  const stats = tab === 'stats' ? dayStats({ dayIndex: r.time.dayIndex, weekend: r.weekend, plan: r.plan }, r.time.secOfDay, tripKm) : [];
   // Liên kết mở lại đúng khoảnh khắc này, kèm lựa chọn ngày nghỉ nếu người xem đã ép.
   const copyLink = () => {
     const t = r.time;
@@ -69,7 +72,7 @@ export function Plan() {
       <div className="card plan" role="dialog" aria-label="Lịch trong ngày" onClick={(e) => e.stopPropagation()}>
         <div className="plan-head">
           <div className="plan-title">
-            {tab === 'inbox' ? '💬 Tin nhắn hôm nay' : '📋 Lịch hôm nay'}
+            {tab === 'inbox' ? '💬 Tin nhắn hôm nay' : tab === 'stats' ? '📊 Số liệu hôm nay' : '📋 Lịch hôm nay'}
             <span className="plan-tools">
               <button className="chip" onClick={copyLink} title="Chép liên kết tới đúng khoảnh khắc này" aria-label="Chép liên kết tới khoảnh khắc này">
                 {copied ? '✓ Đã chép' : '🔗'}
@@ -114,8 +117,11 @@ export function Plan() {
             <button className={`chip ${tab === 'inbox' ? 'chip-on' : ''}`} role="tab" aria-selected={tab === 'inbox'} onClick={() => setPlanTab('inbox')}>
               💬 Tin nhắn{got.length > 0 ? ` ${got.length}` : ''}
             </button>
-            <button className="chip plan-lapse" onClick={startLapse} title="Xem cả ngày trôi qua trong chừng hai phút (D)">
-              ⏩ Tua cả ngày
+            <button className={`chip ${tab === 'stats' ? 'chip-on' : ''}`} role="tab" aria-selected={tab === 'stats'} onClick={() => setPlanTab('stats')}>
+              📊 Số liệu
+            </button>
+            <button className="chip plan-lapse" onClick={startLapse} title="Xem cả ngày trôi qua trong chừng hai phút (D)" aria-label="Tua cả ngày">
+              ⏩
             </button>
           </div>
         </div>
@@ -139,6 +145,29 @@ export function Plan() {
                 </li>
               );
             })}
+          </ol>
+        )}
+        {tab === 'stats' && (
+          <ol className="plan-list stats-list">
+            {stats.map((s) => (
+              <li key={s.id} className="stat-row">
+                <span className="plan-emoji" style={{ background: s.color }}>
+                  {s.emoji}
+                </span>
+                <span className="stat-text">
+                  <span className="stat-head">
+                    <b>{s.label}</b>
+                    <span>
+                      <b>{fmtStat(s.done, s.digits)}</b> / {fmtStat(s.total, s.digits)} {s.unit}
+                    </span>
+                  </span>
+                  <span className="plan-progress">
+                    <span style={{ width: `${(s.done / s.total) * 100}%`, background: s.color }} />
+                  </span>
+                </span>
+              </li>
+            ))}
+            <li className="stat-note">Tính theo lịch của ngày đang xem: số bên trái là đã xong tới {fmtClock(r.time.secOfDay)}, số bên phải là cả ngày.</li>
           </ol>
         )}
         <ol className="plan-list" ref={tab === 'plan' ? list : undefined} hidden={tab !== 'plan'}>

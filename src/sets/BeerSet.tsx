@@ -10,6 +10,7 @@ import { stage } from '../core/stage';
 import { hanoi } from '../core/time';
 import { Ball, Box, Cone, Cyl, RBox, Torus, newToon, type V3 } from '../toon/toon';
 import { CeilingLamp, Npc, O, Poster, Steam, Stool, type CamDef, type SpotDef } from './common';
+import { PassingVendor } from '../world/Vendors';
 import { Awning, House, LowTable, Pavement, StreetTree } from './street';
 import { BeerSeason, useSeason } from './Seasonal';
 import { Tap } from './Tap';
@@ -126,6 +127,7 @@ export function BeerSet() {
 
   return (
     <group>
+      <PassingVendor />
       <Pavement />
       <House x={-5.2} w={4.6} h={12.6} floors={4} seed={51} tint="#f7d0b9" />
       <House x={-0.2} w={5.4} h={9.6} floors={3} seed={63} tint="#cfe3f5" />

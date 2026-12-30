@@ -27,6 +27,14 @@ export interface Moment {
   /** Số sự cố đã xử lý xong trong phiên này. */
   fixed: number;
   petting: boolean;
+  /** Độ gắt của nắng nóng, 0 – 1. */
+  heat: number;
+  /** Vừa có hàng rong đi ngang gần nhân vật. */
+  vendor: boolean;
+  /** Chuồn chuồn đang bay thấp quanh nhân vật (trời sắp mưa). */
+  dragonflies: boolean;
+  /** Radio trong phòng đang phát. */
+  radio: boolean;
 }
 
 export interface Stamp {
@@ -66,6 +74,12 @@ export const STAMPS: readonly Stamp[] = [
   { id: 'tet', emoji: '🧧', name: 'Mùng một Tết', hint: 'Ngày đầu năm âm lịch', color: '#e63946', test: (m) => m.lunarMonth === 1 && m.lunarDay === 1 },
   { id: 'trung-thu', emoji: '🥮', name: 'Trung Thu', hint: 'Tuần trước rằm tháng Tám', color: '#f2a65a', test: (m) => m.season === 'trungthu' },
   { id: 'noel', emoji: '🎄', name: 'Giáng sinh', hint: 'Tháng Mười Hai, trước ngày 26', color: '#2d936c', test: (m) => m.season === 'noel' },
+  { id: 'binh-minh', emoji: '🌅', name: 'Bình minh', hint: 'Đúng lúc mặt trời vừa lên', color: '#ffb86b', test: (m) => m.sunLow && m.hour < 9 && m.night < 0.6 },
+  { id: 'nang-nong', emoji: '🥵', name: 'Nắng đổ lửa', hint: 'Một buổi trưa hè từ 35 độ trở lên', color: '#f77f00', test: (m) => m.heat > 0.5 },
+  { id: 'chuon-chuon', emoji: '🌦️', name: 'Chuồn chuồn bay thấp', hint: 'Ngày hè, ngoài trời, chừng nửa tiếng trước cơn mưa', color: '#6fb1a0', test: (m) => m.dragonflies },
+  { id: 'hang-rong', emoji: '🧺', name: 'Hàng rong', hint: 'Gặp một gánh hàng, xe hoa hay xe bánh mì trên phố', color: '#c9a66b', test: (m) => m.vendor },
+  { id: 'lo-fi', emoji: '📻', name: 'Lo-fi', hint: 'Tối ở phòng, lúc ngồi máy hoặc đọc sách có mở radio', color: '#9b5de5', test: (m) => m.radio },
+  { id: 'tang-ca', emoji: '🌃', name: 'Tăng ca', hint: 'Thi thoảng phải ở lại văn phòng tới tối', color: '#3a5a8c', test: (m) => m.activity === 'work' && m.hour > 19.1 },
   { id: 'buu-thiep', emoji: '📸', name: 'Bưu tá', hint: 'Chụp một tấm bưu thiếp', color: '#3d9bff', test: () => false },
 ];
 
