@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { trackAt } from '../audio/lofi';
 import { SoundToggle } from '../audio/SoundToggle';
+import { ME } from '../config/me';
 import { ACT_META } from '../config/schedule';
+import { MASK_AQI, airLevel } from '../core/air';
 import { skyStrip } from '../core/almanac';
 import { isLive, simNow, useApp } from '../core/clock';
 import { env, sunTimes } from '../core/env';
@@ -188,6 +190,12 @@ export function Hud() {
   const meta = ACT_META[r.seg.activity];
   const nextMeta = ACT_META[r.next.activity];
   const live = isLive();
+  const air = airLevel(env.aqi);
+  // Tiêu đề thẻ trình duyệt: đang làm gì, mấy giờ. Chỉ ghi lại khi chữ đổi (mỗi phút một lần).
+  const title = `${meta.emoji} ${meta.label} · ${fmtClock(r.time.secOfDay)} · ${ME.name}'s life`;
+  useEffect(() => {
+    document.title = title;
+  }, [title]);
   const ride = stage.ride;
   const incident = stage.term && stage.term.mood !== 'normal';
   const fixed = terms.office.stats.fixed + terms.home.stats.fixed + terms.cafe.stats.fixed;
@@ -236,6 +244,11 @@ export function Hud() {
               {speed > 1 ? ` ×${speed}` : ''}
             </span>
           )}
+        </div>
+        <div className="clock-air" title="Chỉ số chất lượng không khí (AQI, thang của Mỹ)">
+          <i style={{ background: air.color }} />
+          AQI {env.aqi} · {air.label}
+          {env.aqi >= MASK_AQI && <span className="wide-only"> · ra đường nhớ đeo khẩu trang</span>}
         </div>
         <Phone r={r} />
       </div>

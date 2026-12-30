@@ -5,6 +5,7 @@ import { sunTimes } from '../core/env';
 import { leftLabel, lunarLine, upcoming } from '../core/lunar';
 import { CONTACTS, arrived, messagesOf } from '../core/messages';
 import { moonName, moonPhase } from '../core/moon';
+import { bloomOf } from '../core/flowers';
 import { resolve } from '../core/schedule';
 import { dayStats, fmtStat } from '../core/stats';
 import { DAY_S, fmtClock, fmtDate, fmtDuration, hanoiMs, startOfHanoiDay } from '../core/time';
@@ -22,7 +23,7 @@ export function Plan() {
   const open = useApp((s) => s.planOpen);
   const tab = useApp((s) => s.planTab);
   const weekend = useApp((s) => s.weekend);
-  const { setPlanOpen, setPlanTab, jumpTo, startLapse } = useApp.getState();
+  const { setPlanOpen, setPlanTab, setYearOpen, jumpTo, startLapse } = useApp.getState();
   const [, tick] = useState(0);
   const [copied, setCopied] = useState(false);
   const list = useRef<HTMLOListElement>(null);
@@ -51,6 +52,7 @@ export function Plan() {
   const day0 = startOfHanoiDay(ms);
   const { rise, set } = sunTimes(r.time.doy);
   const moon = moonName(moonPhase(ms));
+  const bloom = bloomOf(r.time.month);
   const shiftDay = (days: number) => jumpTo(ms + days * DAY_S * 1000);
   const pickDay = (value: string) => {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -102,6 +104,9 @@ export function Plan() {
               {moon.emoji} {moon.name}
             </span>
             <span title="Âm lịch">🗓️ Âm lịch: {lunarLine(r.time.dayIndex)}</span>
+            <span title="Cây ven đường tháng này">
+              {bloom.emoji} {bloom.name}
+            </span>
           </div>
           <div className="plan-soon">
             {upcoming(r.time.dayIndex).map((o) => (
@@ -149,6 +154,11 @@ export function Plan() {
         )}
         {tab === 'stats' && (
           <ol className="plan-list stats-list">
+            <li className="stat-year">
+              <button className="chip" onClick={() => setYearOpen(true)} title="Cộng dồn từ đầu năm tới ngày đang xem (Y)">
+                🎉 Xem tổng kết năm {r.time.year} →
+              </button>
+            </li>
             {stats.map((s) => (
               <li key={s.id} className="stat-row">
                 <span className="plan-emoji" style={{ background: s.color }}>
@@ -168,6 +178,7 @@ export function Plan() {
               </li>
             ))}
             <li className="stat-note">Tính theo lịch của ngày đang xem: số bên trái là đã xong tới {fmtClock(r.time.secOfDay)}, số bên phải là cả ngày.</li>
+
           </ol>
         )}
         <ol className="plan-list" ref={tab === 'plan' ? list : undefined} hidden={tab !== 'plan'}>

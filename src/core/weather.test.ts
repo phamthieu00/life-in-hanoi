@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MIN_GAP, STRIKE_S, lightningAt, strikeIn, thunderBetween, thunderDelay } from './lightning';
 import { hanoi, hanoiMs } from './time';
-import { HEAT_TEMP, SOON_MINUTES, fromCode, parseForced, simulated, simulatedSoon, soonFrom } from './weather';
+import { HEAT_TEMP, SOON_MINUTES, fromCode, parseForced, rainJustNow, simulated, simulatedSoon, soonFrom } from './weather';
 
 const HOUR = 3600_000;
 const YEAR = Array.from({ length: 365 * 24 }, (_, i) => hanoiMs(2027, 1, 1) + i * HOUR);
@@ -150,5 +150,39 @@ describe('sắp mưa', () => {
     expect(soonFrom([0, 0, 0.4, 0])).toBe(1);
     expect(soonFrom([0, 0.05, 0, 0])).toBe(0);
     expect(soonFrom([])).toBe(0);
+  });
+});
+
+describe('vừa tạnh mưa', () => {
+  const STEP = 5 * 60_000;
+  const SUMMER = Array.from({ length: 40 * 288 }, (_, i) => hanoiMs(2027, 6, 1) + i * STEP);
+
+  it('ngay sau cơn mưa thì còn nhớ, quá nửa tiếng thì quên', () => {
+    let ends = 0;
+    for (let i = 1; i < SUMMER.length - 12; i++) {
+      const ended = simulated(SUMMER[i]).rain === 0 && simulated(SUMMER[i - 1]).rain > 0;
+      if (!ended) continue;
+      ends++;
+      expect(rainJustNow(SUMMER[i], false)).toBeGreaterThan(0.2);
+      // Nửa tiếng sau, nếu trong lúc đó không mưa lại.
+      const dry = SUMMER.slice(i, i + 7).every((ms) => simulated(ms).rain === 0);
+      if (dry) expect(rainJustNow(SUMMER[i + 6], false)).toBe(0);
+    }
+    expect(ends).toBeGreaterThan(10);
+  });
+
+  it('không mưa thì không có gì để nhớ', () => {
+    const dry = SUMMER.find((ms, i) => i > 12 && SUMMER.slice(i - 12, i + 1).every((m) => simulated(m).rain === 0))!;
+    expect(rainJustNow(dry, false)).toBe(0);
+  });
+});
+
+describe('ép nhiệt độ qua URL', () => {
+  it('đọc ?temp= và giữ trong khoảng hợp lý', () => {
+    expect(parseForced('?temp=12').temp).toBe(12);
+    expect(parseForced('?temp=99').temp).toBe(45);
+    expect(parseForced('?temp=').temp).toBeUndefined();
+    expect(parseForced('?weather=heat&temp=20').temp).toBe(20);
+    expect(parseForced('?weather=fog').temp).toBeUndefined();
   });
 });

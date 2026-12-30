@@ -4,8 +4,10 @@ import { useFrame } from '@react-three/fiber';
 import { Suspense, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { ME } from '../config/me';
-import { useApp } from '../core/clock';
+import { simNow, useApp } from '../core/clock';
 import { env } from '../core/env';
+import { crownColor } from '../core/flowers';
+import { hanoi } from '../core/time';
 import { mulberry32 } from '../core/rng';
 import { Ball, Box, Cone, Cyl, G, bake, canvasTex, gradientMap, makeInstanced, toonMat, vcMat, type Inst, type V3 } from '../toon/toon';
 import { Landmarks } from './Landmarks';
@@ -20,7 +22,8 @@ const FLOOR_H = 3.1;
 export const HOUSE_TINTS = ['#f8e6a8', '#f5ecd9', '#d3ead8', '#d2e5f3', '#f7d0b9', '#f4c9d2', '#e6e6e6', '#b0dad3', '#eccb72', '#ffffff', '#f2b8a0', '#c8d6f0'];
 const SIGN_COLORS = ['#e63946', '#118ab2', '#06a77d', '#f77f00', '#7b2cbf', '#d62828', '#0077b6'];
 const FRAME_COLORS = ['#3d7a5c', '#7a5236', '#f4f4f4', '#365f91', '#8a8f98'];
-const TREE_TINTS = ['#5fb85a', '#4ea651', '#74c365', '#3f9b54', '#66bb6a', '#5fb85a', '#4ea651', '#f2a7c3', '#c9a0e8', '#ffd166'];
+/** Màu xanh sẵn có của tán cây; cây nào đổi màu theo mùa hoa thì xem `src/core/flowers.ts`. */
+const TREE_TINTS = ['#5fb85a', '#4ea651', '#74c365', '#3f9b54', '#66bb6a', '#5fb85a', '#4ea651', '#58b060', '#6cc070', '#49a352'];
 const AWNING_COLORS = ['#e63946', '#118ab2', '#2a9d8f', '#f4a261', '#ffd166', '#9b5de5', '#ef476f'];
 
 export interface Facade {
@@ -608,7 +611,8 @@ export function City({ visible }: { visible: boolean }) {
     // Cây: thân và tán dùng chung vị trí.
     const { trunk, crown } = treeGeos();
     group.add(makeInstanced(trunk, toonMat('#8a623f'), data.trees.map(({ c: _c, ...rest }) => rest)));
-    group.add(makeInstanced(crown, vcMat, data.trees));
+    const crowns = makeInstanced(crown, vcMat, data.trees);
+    group.add(crowns);
 
     group.add(
       makeInstanced(
@@ -680,13 +684,22 @@ export function City({ visible }: { visible: boolean }) {
     (homeMats[4] as THREE.MeshToonMaterial).color.set('#d8f3e6');
     const officeMats = track(boxMats(makeGlass(901, '#6fa8dc'), true));
 
-    return { group, emissive, bulbMat, glowMat, kenney: data.kenney, trees: data.trees, homeMats, officeMats };
+    return { group, emissive, bulbMat, glowMat, kenney: data.kenney, trees: data.trees, crowns, homeMats, officeMats };
   }, []);
 
   const off = useMemo(() => new THREE.Color('#cfd3da'), []);
   const on = useMemo(() => new THREE.Color('#ffe9a8'), []);
+  const bloomMonth = useRef(0);
+  const tint = useMemo(() => new THREE.Color(), []);
   useFrame(() => {
     if (!visible) return;
+    // Sang tháng mới thì nhuộm lại tán cây theo mùa hoa của tháng đó.
+    const month = hanoi(simNow()).month;
+    if (month !== bloomMonth.current) {
+      bloomMonth.current = month;
+      built.trees.forEach((tree, i) => built.crowns.setColorAt(i, tint.set(crownColor(i, month, tree.c ?? '#5fb85a'))));
+      if (built.crowns.instanceColor) built.crowns.instanceColor.needsUpdate = true;
+    }
     const n = env.night;
     for (const m of built.emissive) m.emissiveIntensity = n * 0.95;
     built.bulbMat.color.copy(off).lerp(on, n);

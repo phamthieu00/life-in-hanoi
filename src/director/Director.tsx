@@ -7,7 +7,7 @@ import { Character, makeCtl } from '../character/Character';
 import { Luggage } from '../character/Luggage';
 import { BIKE_RIDER_Z, BIKE_SEAT, Motorbike, type BikeCtl } from '../character/Motorbike';
 import { ME } from '../config/me';
-import type { Scene, Spot } from '../config/schedule';
+import type { Activity, Scene, Spot } from '../config/schedule';
 import { isLive, simNow, useApp } from '../core/clock';
 import { env, setFlash, updateEnv } from '../core/env';
 import { fireClock, glowAt } from '../core/fireworks';
@@ -18,8 +18,10 @@ import { hash2 } from '../core/rng';
 import { planDay, resolve, type Resolved } from '../core/schedule';
 import { activeSeason, fireworksAt } from '../core/season';
 import { isStudio, stage } from '../core/stage';
-import { dragonfliesLow } from '../core/ambient';
-import { rainSoon, weatherAt } from '../core/weather';
+import { aqiAt, hazeOf } from '../core/air';
+import { dragonfliesLow, rainbowAfter } from '../core/ambient';
+import { outfitFor } from '../core/outfit';
+import { rainJustNow, rainSoon, weatherAt } from '../core/weather';
 import { lightningAt } from '../core/lightning';
 import { BEER_CAM, BEER_SPOTS, BeerSet } from '../sets/BeerSet';
 import { CAFE_CAM, CAFE_SPOTS, CafeSet } from '../sets/CafeSet';
@@ -51,6 +53,11 @@ import { Vendors } from '../world/Vendors';
 import { Rain } from '../world/Weather';
 import { htmlPortal } from '../ui/portal';
 import { NO_FLAGS, beatFor } from './script';
+
+/** Những cảnh ở ngoài trời (để chọn áo khoác, khẩu trang). */
+const OUTDOORS = new Set<Scene>(['city', 'road', 'lunch', 'beer', 'lake', 'que']);
+/** Lúc ngủ và lúc vận động thì không khoác thêm gì. */
+const BARE = new Set<Activity>(['sleep', 'gym', 'badminton']);
 
 const SPOTS: Record<Scene, Record<string, SpotDef>> = {
   room: ROOM_SPOTS,
@@ -200,6 +207,9 @@ export function Director() {
     env.stormTarget = weather.storm;
     env.omenTarget = dragonfliesLow(soonAt(ms, isLive()), r.time.month, env.night);
     env.temp = weather.temp;
+    env.aqi = aqiAt(ms, isLive());
+    env.hazeTarget = hazeOf(env.aqi);
+    env.rainbowTarget = rainbowAfter(rainJustNow(ms, isLive()), weather.rain, env.alt, weather.fog);
     env.fireworks = fireworksAt(ms) !== null;
     const glow = env.fireworks ? glowAt(fireClock()) : null;
     const bolt = env.storm > 0.5 ? lightningAt(fireClock())?.k : 0;
@@ -424,6 +434,22 @@ export function Director() {
         stage.focus.set(cam.focus[0] + bx, cam.focus[1], cam.focus[2] + bz);
         stage.camPos.set(cam.pos[0] + bx * 0.7 + Math.sin(t * 0.13) * 0.5, cam.pos[1] + Math.sin(t * 0.09) * 0.2, cam.pos[2] + bz * 0.7 + Math.cos(t * 0.11) * 0.4);
       }
+
+      // Mặc theo thời tiết: áo khoác, khăn, khẩu trang.
+      const riding = heroCtl.pose === 'ride' || heroCtl.pose === 'rideStop';
+      const outfit = outfitFor({
+        temp: env.temp,
+        outdoors: OUTDOORS.has(now),
+        // Đang cầm đồ ăn, cốc nước thì bỏ khẩu trang ra.
+        street: (now === 'city' || now === 'road' || r.seg.activity === 'lakewalk') && heroCtl.prop === 'none',
+        riding,
+        heat: env.heat,
+        aqi: env.aqi,
+        bare: BARE.has(r.seg.activity) || !!SPOTS[now][beat.spot]?.lie,
+      });
+      heroCtl.jacket = outfit.jacket;
+      heroCtl.scarf = outfit.scarf;
+      heroCtl.mask = outfit.mask;
     }
     stage.heroPos.copy(g.position);
     stage.heroYaw = yaw.current;

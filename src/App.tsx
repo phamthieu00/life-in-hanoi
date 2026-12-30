@@ -11,6 +11,7 @@ import { Plan } from './ui/Plan';
 import { Postcard, ShotBridge } from './ui/Postcard';
 import { useShortcuts } from './ui/shortcuts';
 import { Stamps } from './ui/Stamps';
+import { Year } from './ui/Year';
 import { MAX_DPR } from './ui/viewport';
 import './ui/responsive.css';
 import './ui/polish.css';
@@ -48,6 +49,7 @@ export function App() {
       <Help />
       <Postcard />
       <Stamps />
+      <Year />
       <Intro />
     </>
   );

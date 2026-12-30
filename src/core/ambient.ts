@@ -25,3 +25,11 @@ export const firefliesOut = (month: number): boolean => month >= 4 && month <= 1
  * `soon` là mức sắp mưa 0 – 1 (xem `rainSoon`), `night` là độ tối của trời.
  */
 export const dragonfliesLow = (soon: number, month: number, night: number): number => (month >= 4 && month <= 10 && night < 0.4 ? soon : 0);
+
+/**
+ * Cầu vồng sau mưa: vừa tạnh (`pastRain` là lượng mưa chừng mươi phút trước), nắng đã lên lại và mặt trời chưa quá cao.
+ * `alt` là độ cao mặt trời quy ước (xem `env.alt`). Trả về 0 hoặc 1.
+ */
+export function rainbowAfter(pastRain: number, rain: number, alt: number, fog: number): number {
+  return pastRain > 0.2 && rain < 0.08 && alt > 0.08 && alt < 0.85 && fog < 0.3 ? 1 : 0;
+}

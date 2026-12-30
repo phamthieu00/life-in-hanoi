@@ -34,6 +34,13 @@ export const env = {
   /** Điềm sắp mưa (chuồn chuồn bay thấp), đã làm mượt, 0 – 1. */
   omen: 0,
   omenTarget: 0,
+  /** Chỉ số không khí AQI hiện tại và độ mờ bụi đã làm mượt, 0 – 1. */
+  aqi: 50,
+  haze: 0,
+  hazeTarget: 0,
+  /** Cầu vồng sau mưa, đã làm mượt, 0 – 1. */
+  rainbow: 0,
+  rainbowTarget: 0,
   /** Độ gắt của nắng nóng, 0 – 1 (ban đêm bằng 0). */
   heat: 0,
   temp: null as number | null,
@@ -101,6 +108,7 @@ const STORM_HOR = new Color('#76808e');
 const FOG_SKY = new Color('#d3d8dc');
 const HEAT_TOP = new Color('#79b4e2');
 const HEAT_HOR = new Color('#fff0cc');
+const HAZE_SKY = new Color('#c9c0ae');
 
 export function updateEnv(secOfDay: number, doy: number, dt: number): void {
   const h = secOfDay / 3600;
@@ -163,6 +171,17 @@ export function updateEnv(secOfDay: number, doy: number, dt: number): void {
     env.skyHorizon.lerp(HEAT_HOR, env.heat * 0.6);
     env.lightIntensity *= 1 + 0.14 * env.heat;
   }
+
+  // Bụi mịn: chân trời ngả màu vàng xám, trời bớt xanh; ban đêm chỉ còn thấy mờ nhẹ.
+  env.haze += (env.hazeTarget - env.haze) * k;
+  if (env.haze > 0.01) {
+    const dust = env.haze * (0.25 + 0.75 * day) * (1 - env.rain * 0.6);
+    env.skyHorizon.lerp(HAZE_SKY, dust * 0.7);
+    env.skyTop.lerp(HAZE_SKY, dust * 0.38);
+    env.lightIntensity *= 1 - 0.16 * dust;
+  }
+  // Cầu vồng hiện chậm hơn và tan chậm hơn mưa.
+  env.rainbow += (env.rainbowTarget - env.rainbow) * (1 - Math.exp(-dt * 0.35));
 
   // Sương mù: cả vòm trời về một màu trắng đục, ban đêm thì chỉ xoá ranh giới giữa trời và đường chân trời.
   env.fog += (env.fogTarget - env.fog) * k;

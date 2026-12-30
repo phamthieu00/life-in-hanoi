@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dragonfliesLow, fallingAt, firefliesOut, kitesUp, lanternsUp } from './ambient';
+import { dragonfliesLow, fallingAt, firefliesOut, kitesUp, lanternsUp, rainbowAfter } from './ambient';
 
 describe('fallingAt', () => {
   it('cánh đào dịp Tết dù rơi vào tháng 1', () => {
@@ -46,5 +46,17 @@ describe('dragonfliesLow', () => {
     expect(dragonfliesLow(0, 6, 0)).toBe(0);
     expect(dragonfliesLow(1, 12, 0)).toBe(0);
     expect(dragonfliesLow(1, 6, 0.9)).toBe(0);
+  });
+});
+
+describe('rainbowAfter', () => {
+  it('chỉ có khi vừa tạnh mưa và trời còn nắng', () => {
+    expect(rainbowAfter(0.6, 0, 0.4, 0)).toBe(1);
+    // Đang mưa, chưa từng mưa, ban đêm, giữa trưa, sương mù.
+    expect(rainbowAfter(0.6, 0.5, 0.4, 0)).toBe(0);
+    expect(rainbowAfter(0, 0, 0.4, 0)).toBe(0);
+    expect(rainbowAfter(0.6, 0, -0.3, 0)).toBe(0);
+    expect(rainbowAfter(0.6, 0, 0.95, 0)).toBe(0);
+    expect(rainbowAfter(0.6, 0, 0.4, 0.8)).toBe(0);
   });
 });

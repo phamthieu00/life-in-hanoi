@@ -5,7 +5,7 @@ import { resolve, type WeekendMode } from '../core/schedule';
 import { stage } from '../core/stage';
 import { takePhoto } from './photo';
 
-export type Action = 'prev' | 'next' | 'now' | 'map' | 'term' | 'sound' | 'hide' | 'help' | 'plan' | 'photo' | 'cinema' | 'stamps' | 'lapse' | 'radio' | 'close' | { speed: number };
+export type Action = 'prev' | 'next' | 'now' | 'map' | 'term' | 'sound' | 'hide' | 'help' | 'plan' | 'photo' | 'cinema' | 'stamps' | 'lapse' | 'radio' | 'year' | 'close' | { speed: number };
 
 export interface KeyInput {
   key: string;
@@ -31,6 +31,7 @@ const KEYS: Record<string, Action> = {
   b: 'stamps',
   d: 'lapse',
   r: 'radio',
+  y: 'year',
   '?': 'help',
   escape: 'close',
 };
@@ -49,6 +50,7 @@ export const HELP: [keys: string, what: string][] = [
   ['B', 'Sổ tem'],
   ['S', 'Âm thanh'],
   ['R', 'Radio lo-fi trong phòng'],
+  ['Y', 'Tổng kết năm'],
   ['H', 'Ẩn / hiện giao diện'],
   ['?', 'Bảng này'],
 ];
@@ -96,10 +98,12 @@ export function run(a: Action): void {
   else if (a === 'stamps') app.setStampsOpen(!app.stampsOpen);
   else if (a === 'lapse') (app.lapse ? app.stopLapse : app.startLapse)();
   else if (a === 'radio') app.setRadio(!app.radio);
+  else if (a === 'year') app.setYearOpen(!app.yearOpen);
   else {
     // Esc đóng lần lượt từ lớp trên cùng xuống.
     if (app.photo) app.setPhoto(null);
     else if (app.helpOpen) app.setHelpOpen(false);
+    else if (app.yearOpen) app.setYearOpen(false);
     else if (app.stampsOpen) app.setStampsOpen(false);
     else if (app.planOpen) app.setPlanOpen(false);
     else app.setCinema(false);

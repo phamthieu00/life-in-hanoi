@@ -1,8 +1,9 @@
 import { useFrame } from '@react-three/fiber';
 import { useMemo, useRef } from 'react';
 import { ConeGeometry, Vector3, type Group, type Mesh } from 'three';
+import { JACKET_COLORS, type Jacket } from '../core/outfit';
 import { realNow } from '../core/reactions';
-import { Ball, Box, Cap, Cone, Cyl, Dome, RBox, Torus, toonMat } from '../toon/toon';
+import { Ball, Box, Cap, Cone, Cyl, Dome, RBox, Torus, newToon, toonMat } from '../toon/toon';
 import { blankPose, canWave, computePose, wave, type Pose, type PoseName } from './poses';
 
 /** Áo mưa cánh dơi: hình nón hở đáy trùm qua vai. */
@@ -48,6 +49,10 @@ export interface CharCtl {
   backpack: boolean;
   /** Mũ ông già Noel (tự ẩn khi đội mũ bảo hiểm). */
   santaHat: boolean;
+  /** Áo khoác, khăn quàng, khẩu trang theo thời tiết (xem `src/core/outfit.ts`). */
+  jacket: Jacket;
+  scarf: boolean;
+  mask: boolean;
   /** Lệch pha để các nhân vật không cử động giống hệt nhau. */
   phase: number;
   /** Pha bước chân khi đi bộ (xem PoseInput.step). */
@@ -73,6 +78,9 @@ export function makeCtl(init: Partial<CharCtl> = {}): CharCtl {
     headphones: false,
     backpack: false,
     santaHat: false,
+    jacket: 'none',
+    scarf: false,
+    mask: false,
     phase: 0,
     ...init,
   };
@@ -115,6 +123,13 @@ export function Character({ look, ctl, helmetColor = '#f5f5f5' }: { look: Look; 
   const raincoat = useRef<Mesh>(null);
   const phones = useRef<Group>(null);
   const pack = useRef<Mesh>(null);
+  const coat = useRef<(Mesh | null)[]>([]);
+  const coatBody = useRef<Mesh>(null);
+  const scarf = useRef<Group>(null);
+  const mask = useRef<Mesh>(null);
+  // Vật liệu riêng của từng nhân vật để đổi màu theo loại áo.
+  const coatMat = useMemo(() => newToon(JACKET_COLORS.light), []);
+  const worn = useRef<Jacket>('none');
   const props = useRef<Record<string, Group | null>>({});
 
   const cur = useMemo(() => blankPose(), []);
@@ -179,6 +194,19 @@ export function Character({ look, ctl, helmetColor = '#f5f5f5' }: { look: Look; 
     raincoat.current!.visible = ctl.raincoat;
     phones.current!.visible = ctl.headphones && !ctl.helmet;
     pack.current!.visible = ctl.backpack;
+    if (worn.current !== ctl.jacket) {
+      worn.current = ctl.jacket;
+      const on = ctl.jacket !== 'none';
+      coatBody.current!.visible = on;
+      for (const part of coat.current) if (part) part.visible = on;
+      if (ctl.jacket !== 'none') coatMat.color.set(JACKET_COLORS[ctl.jacket]);
+      // Áo phao thì phồng hơn hẳn.
+      const puff = ctl.jacket === 'puffer' ? 1.09 : 1;
+      coatBody.current!.scale.set(1.2 * puff, 1.05, 1.0 * puff);
+      for (const part of coat.current) part?.scale.set(puff, 1, puff);
+    }
+    scarf.current!.visible = ctl.scarf;
+    mask.current!.visible = ctl.mask;
     for (const name in props.current) {
       const g = props.current[name];
       // Đồ cầm cả hai tay có thêm bản cho tay trái, tên kết thúc bằng "Left".
@@ -190,6 +218,9 @@ export function Character({ look, ctl, helmetColor = '#f5f5f5' }: { look: Look; 
   const setProp = (name: string) => (g: Group | null) => {
     props.current[name] = g;
   };
+  const coatPart = (i: number) => (m: Mesh | null) => {
+    coat.current[i] = m;
+  };
 
   return (
     <group ref={hips} position={[0, 0.52, 0]}>
@@ -199,6 +230,13 @@ export function Character({ look, ctl, helmetColor = '#f5f5f5' }: { look: Look; 
         <Ball a={0.2} p={[0, 0.02, 0]} s={[1.06, 0.62, 0.9]} c={look.pants} o={O} />
         <Cyl a={[0.07, 0.08, 0.08]} p={[0, 0.43, 0]} c={look.skin} />
         <RBox meshRef={pack} a={[0.3, 0.36, 0.16, 0.05]} p={[0, 0.22, -0.24]} c="#ffb703" o={O} visible={false} />
+        {/* Áo khoác: trùm ngoài áo, tay dài che cả cẳng tay */}
+        <Cap meshRef={coatBody} a={[0.2, 0.2]} p={[0, 0.215, 0]} s={[1.2, 1.05, 1]} mat={coatMat} o={O} visible={false} />
+        {/* Khăn quàng */}
+        <group ref={scarf} visible={false}>
+          <Torus a={[0.175, 0.062]} p={[0, 0.462, 0.01]} r={[Math.PI / 2, 0, 0]} c="#e63946" o={O} />
+          <RBox a={[0.09, 0.22, 0.05, 0.02]} p={[0.1, 0.33, 0.225]} r={[0.1, 0, -0.12]} c="#e63946" o={O} />
+        </group>
         <mesh
           ref={raincoat}
           position={[0, 0.02, 0.06]}
@@ -274,6 +312,8 @@ export function Character({ look, ctl, helmetColor = '#f5f5f5' }: { look: Look; 
             cast={false}
           />
           <Ball meshRef={mouthO} a={0.034} p={[0, 0.165, 0.318]} s={[1, 1.2, 0.4]} c="#8a3b3b" cast={false} visible={false} />
+          {/* Khẩu trang che kín mũi miệng */}
+          <Ball meshRef={mask} a={0.13} p={[0, 0.185, 0.258]} s={[1.5, 0.82, 0.62]} c="#eaf2f8" o={O} cast={false} visible={false} />
           {look.glasses && (
             <>
               <Torus a={[0.088, 0.012]} p={[0.125, 0.29, 0.325]} c="#22222c" cast={false} />
@@ -286,8 +326,10 @@ export function Character({ look, ctl, helmetColor = '#f5f5f5' }: { look: Look; 
         {/* Tay trái (+x) */}
         <group ref={aL} position={[0.255, 0.33, 0]}>
           <Cap a={[0.07, 0.11]} p={[0, -0.1, 0]} c={look.shirt} o={O} />
+          <Cap meshRef={coatPart(0)} a={[0.084, 0.11]} p={[0, -0.1, 0]} mat={coatMat} o={O} visible={false} />
           <group ref={fL} position={[0, -0.21, 0]}>
             <Cap a={[0.06, 0.1]} p={[0, -0.09, 0]} c={look.skin} o={O} />
+            <Cap meshRef={coatPart(1)} a={[0.073, 0.085]} p={[0, -0.075, 0]} mat={coatMat} o={O} visible={false} />
             <Ball a={0.075} p={[0, -0.2, 0]} c={look.skin} o={O} />
             <group ref={setProp('dumbbellLeft')} visible={false} position={[0, -0.22, 0.02]}>
               <Dumbbell />
@@ -298,8 +340,10 @@ export function Character({ look, ctl, helmetColor = '#f5f5f5' }: { look: Look; 
         {/* Tay phải (-x), cầm đồ */}
         <group ref={aR} position={[-0.255, 0.33, 0]}>
           <Cap a={[0.07, 0.11]} p={[0, -0.1, 0]} c={look.shirt} o={O} />
+          <Cap meshRef={coatPart(2)} a={[0.084, 0.11]} p={[0, -0.1, 0]} mat={coatMat} o={O} visible={false} />
           <group ref={fR} position={[0, -0.21, 0]}>
             <Cap a={[0.06, 0.1]} p={[0, -0.09, 0]} c={look.skin} o={O} />
+            <Cap meshRef={coatPart(3)} a={[0.073, 0.085]} p={[0, -0.075, 0]} mat={coatMat} o={O} visible={false} />
             <Ball a={0.075} p={[0, -0.2, 0]} c={look.skin} o={O} />
             <group position={[0, -0.22, 0.04]}>
               <group ref={setProp('dumbbell')} visible={false}>

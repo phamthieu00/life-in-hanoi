@@ -120,6 +120,14 @@ void main() {
 /** Cảnh ngoài trời nhưng không phải phố lớn: sương và ánh chớp phủ được cả cảnh. */
 const YARDS = new Set<Scene>(['que', 'lake', 'beer', 'lunch']);
 
+/** Bán kính trong và ngoài của dải cầu vồng (trước khi chia tỉ lệ). */
+const RAINBOW_IN = 1500;
+const RAINBOW_OUT = 1700;
+/** Đặt cách ống kính bấy nhiêu, và nhìn từ ống kính thì vòng cung rộng bấy nhiêu radian (bán kính góc). */
+const RAINBOW_FAR = 3300;
+const RAINBOW_ANGLE = 0.3;
+const RAINBOW_SCALE = (Math.tan(RAINBOW_ANGLE) * RAINBOW_FAR) / RAINBOW_OUT;
+
 /** Tia sét gấp khúc cao 1, chân ở gốc toạ độ, vẽ trên mặt phẳng xy. */
 function boltGeometry(seed: number): THREE.BufferGeometry {
   const rng = mulberry32(seed);
@@ -176,6 +184,7 @@ export function Sky() {
   const stars = useRef<THREE.Points>(null);
   const meteor = useRef<THREE.Mesh>(null);
   const bolt = useRef<THREE.Mesh>(null);
+  const rainbow = useRef<THREE.Mesh>(null);
   const boltGeos = useMemo(() => [3, 14, 25].map(boltGeometry), []);
   const hemi = useRef<THREE.HemisphereLight>(null);
   const dir = useRef<THREE.DirectionalLight>(null);
@@ -262,6 +271,50 @@ export function Sky() {
     [],
   );
 
+  const rainbowMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { alpha: { value: 0 }, floor: { value: -1e6 } },
+        vertexShader: /* glsl */ `
+          varying vec2 vPos;
+          void main() {
+            vPos = position.xy;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float alpha;
+          uniform float floor;
+          varying vec2 vPos;
+          vec3 band(float t) {
+            // Từ trong ra ngoài: tím, chàm, lam, lục, vàng, cam, đỏ.
+            vec3 c = vec3(0.56, 0.36, 0.86);
+            c = mix(c, vec3(0.30, 0.45, 0.95), smoothstep(0.10, 0.20, t));
+            c = mix(c, vec3(0.25, 0.75, 0.95), smoothstep(0.24, 0.34, t));
+            c = mix(c, vec3(0.35, 0.85, 0.45), smoothstep(0.38, 0.48, t));
+            c = mix(c, vec3(1.00, 0.90, 0.30), smoothstep(0.52, 0.62, t));
+            c = mix(c, vec3(1.00, 0.62, 0.22), smoothstep(0.66, 0.76, t));
+            c = mix(c, vec3(0.96, 0.30, 0.28), smoothstep(0.80, 0.90, t));
+            return c;
+          }
+          void main() {
+            float r = length(vPos);
+            float t = (r - ${RAINBOW_IN.toFixed(1)}) / ${(RAINBOW_OUT - RAINBOW_IN).toFixed(1)};
+            float edge = smoothstep(0.0, 0.08, t) * (1.0 - smoothstep(0.92, 1.0, t));
+            // Hai chân cầu vồng mờ dần khi xuống tới đường chân trời.
+            float foot = smoothstep(0.02, 0.3, vPos.y / ${RAINBOW_OUT.toFixed(1)}) * smoothstep(floor, floor + 260.0, vPos.y);
+            gl_FragColor = vec4(band(t), alpha * edge * foot);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        toneMapped: false,
+        side: THREE.DoubleSide,
+      }),
+    [],
+  );
+
   const clouds = useMemo(() => {
     const rng = mulberry32(7);
     const geo = bake([
@@ -325,6 +378,32 @@ export function Sky() {
     if (env.fog > 0.01 && (open || YARDS.has(stage.scene))) {
       fog.near = lerp(fog.near, overview ? 1300 : open ? 10 : 11, env.fog);
       fog.far = lerp(fog.far, overview ? 4600 : open ? 120 : 75, env.fog);
+    }
+    // Bụi mịn: ngoài phố nhìn xa thấy đục dần, không dày như sương.
+    if (env.haze > 0.01 && (open || YARDS.has(stage.scene))) {
+      fog.near = lerp(fog.near, overview ? 1500 : open ? 40 : 30, env.haze);
+      fog.far = lerp(fog.far, overview ? 5200 : open ? 300 : 210, env.haze);
+    }
+
+    // Cầu vồng: ngoài đời nó mọc đối diện mặt trời; ở đây đặt chếch trước ống kính, lệch về phía xa mặt trời, để góc máy nào cũng thấy.
+    // Đỉnh vòng cung nằm ngay dưới mép trên khung hình, phần dưới đường chân trời thì mờ đi (trừ các căn phòng lơ lửng giữa trời).
+    const arc = env.rainbow * (1 - env.night) * (overview ? 0 : 1);
+    rainbow.current!.visible = arc > 0.02;
+    if (arc > 0.02) {
+      camera.getWorldDirection(_p);
+      const pitch = Math.asin(Math.max(-1, Math.min(1, _p.y)));
+      const side = _p.x * -env.sunDir.z - _p.z * -env.sunDir.x >= 0 ? -1 : 1;
+      // Ngoài phố chỉ thấy trời ở cuối đường nên đặt ngay chính giữa; các căn phòng giữa trời thì lệch sang một bên cho đỡ che cảnh.
+      const yaw = Math.atan2(_p.x, _p.z) + (studio ? side * 0.22 : 0);
+      const half = (((camera as THREE.PerspectiveCamera).fov ?? 45) * Math.PI) / 360;
+      const apex = Math.min(0.24, pitch + half - (studio ? 0.035 : 0.015));
+      const lift = Math.tan(Math.max(studio ? -0.6 : 0.05, apex) - RAINBOW_ANGLE) * RAINBOW_FAR;
+      const mesh = rainbow.current!;
+      mesh.position.set(camera.position.x + Math.sin(yaw) * RAINBOW_FAR, camera.position.y + lift, camera.position.z + Math.cos(yaw) * RAINBOW_FAR);
+      mesh.rotation.y = yaw + Math.PI;
+      rainbowMat.uniforms.alpha.value = arc * 0.78;
+      // Đường chân trời tính theo toạ độ của vòng cung (đã chia tỉ lệ).
+      rainbowMat.uniforms.floor.value = studio ? -1e6 : -lift / RAINBOW_SCALE;
     }
 
     // Ánh chớp hắt xuống cảnh, trong nhà chỉ thấy nhẹ.
@@ -440,6 +519,9 @@ export function Sky() {
       </mesh>
       <mesh ref={bolt} geometry={boltGeos[0]} scale={[1000, 1000, 1]} renderOrder={-8} visible={false} frustumCulled={false}>
         <meshBasicMaterial color="#f4f7ff" transparent opacity={0} depthWrite={false} fog={false} toneMapped={false} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh ref={rainbow} material={rainbowMat} scale={RAINBOW_SCALE} renderOrder={-8} visible={false} frustumCulled={false}>
+        <ringGeometry args={[RAINBOW_IN, RAINBOW_OUT, 72, 1, 0, Math.PI]} />
       </mesh>
       <primitive object={clouds.mesh} />
       <hemisphereLight ref={hemi} intensity={1.5} />

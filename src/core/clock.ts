@@ -45,6 +45,8 @@ interface AppState {
   /** Sổ tem: mã tem → lúc nhận (ms epoch, giờ thật). Nhớ qua các lần mở trang. */
   stamps: Record<string, number>;
   stampsOpen: boolean;
+  /** Bảng tổng kết năm đang mở. */
+  yearOpen: boolean;
   /** Đang tua cả ngày (null nếu không). */
   lapse: Lapse | null;
   /** Trình duyệt vừa cho biết trang cài được như một ứng dụng (xem `src/pwa.ts`). */
@@ -66,6 +68,7 @@ interface AppState {
   /** Nhận một con tem. Trả về false nếu đã có từ trước. */
   award: (id: string) => boolean;
   setStampsOpen: (on: boolean) => void;
+  setYearOpen: (on: boolean) => void;
   startLapse: () => void;
   stopLapse: () => void;
 }
@@ -125,6 +128,7 @@ export const useApp = create<AppState>((set, get) => ({
   planTab: 'plan',
   stamps: savedStamps(),
   stampsOpen: false,
+  yearOpen: false,
   lapse: null,
   installable: false,
   // Người xem tự đổi tốc độ hoặc nhảy giờ giữa lúc tua cả ngày: coi như đã cầm lái, không quay về chỗ cũ nữa.
@@ -162,10 +166,10 @@ export const useApp = create<AppState>((set, get) => ({
   },
   setHudHidden: (hudHidden) => set({ hudHidden }),
   setHelpOpen: (helpOpen) => set({ helpOpen }),
-  setPlanOpen: (planOpen) => set(planOpen ? { planOpen, stampsOpen: false } : { planOpen }),
+  setPlanOpen: (planOpen) => set(planOpen ? { planOpen, stampsOpen: false, yearOpen: false } : { planOpen }),
   // Điện ảnh là góc máy của cảnh chính, nên rời bản đồ toàn cảnh khi bật. Rời điện ảnh giữa lúc tua cả ngày thì dừng tua.
   setCinema: (cinema) => {
-    if (cinema) set({ cinema, overview: false, planOpen: false, stampsOpen: false });
+    if (cinema) set({ cinema, overview: false, planOpen: false, stampsOpen: false, yearOpen: false });
     else if (get().lapse) get().stopLapse();
     else set({ cinema });
   },
@@ -186,7 +190,8 @@ export const useApp = create<AppState>((set, get) => ({
     set({ stamps });
     return true;
   },
-  setStampsOpen: (stampsOpen) => set(stampsOpen ? { stampsOpen, planOpen: false } : { stampsOpen }),
+  setStampsOpen: (stampsOpen) => set(stampsOpen ? { stampsOpen, planOpen: false, yearOpen: false } : { stampsOpen }),
+  setYearOpen: (yearOpen) => set(yearOpen ? { yearOpen, planOpen: false, stampsOpen: false } : { yearOpen }),
   startLapse: () => {
     const s = get();
     if (s.lapse) return;
@@ -198,7 +203,7 @@ export const useApp = create<AppState>((set, get) => ({
     const from = Math.max(0, (awake?.start ?? 0) - LAPSE_PAD);
     const to = Math.min(DAY_S - 1, bed.activity === 'sleep' ? bed.start + LAPSE_PAD : DAY_S - 1);
     const lapse: Lapse = { start: day0 + from * 1000, end: day0 + to * 1000, back: now, backSpeed: s.speed, live: isLive() };
-    set({ lapse, anchorSim: lapse.start, anchorReal: Date.now(), speed: LAPSE_SPEED, cinema: true, overview: false, planOpen: false, stampsOpen: false });
+    set({ lapse, anchorSim: lapse.start, anchorReal: Date.now(), speed: LAPSE_SPEED, cinema: true, overview: false, planOpen: false, stampsOpen: false, yearOpen: false });
   },
   stopLapse: () => {
     const { lapse } = get();

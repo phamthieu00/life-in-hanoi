@@ -36,7 +36,7 @@ function offline(): Plugin {
     },
     closeBundle() {
       const { files, version } = precache(dist);
-      const template = readFileSync(resolve(__dirname, 'build/sw.template.js'), 'utf8');
+      const template = readFileSync(resolve(import.meta.dirname, 'build/sw.template.js'), 'utf8');
       writeFileSync(join(dist, 'sw.js'), template.replace("'__VERSION__'", JSON.stringify(version)).replace('__FILES__', JSON.stringify(files)));
     },
   };

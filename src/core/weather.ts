@@ -111,12 +111,14 @@ const FORCED: Record<string, Partial<Weather>> = {
   heat: { rain: 0, fog: 0, storm: 0, temp: 38 },
   /** Trời đang tạnh nhưng sắp mưa (chuồn chuồn bay thấp). */
   soon: { rain: 0, fog: 0, storm: 0 },
+  /** Vừa tạnh mưa, nắng lên (cầu vồng). */
+  rainbow: { rain: 0, fog: 0, storm: 0 },
   clear: { rain: 0, fog: 0, storm: 0 },
 };
 
 /**
- * Ép thời tiết qua URL để xem thử: `?weather=fog|storm|heat|clear|soon`, và `?rain=1` (mưa to), `?rain=0.5`, `?rain=0` (tạnh).
- * Có cả hai thì `rain` quyết định lượng mưa.
+ * Ép thời tiết qua URL để xem thử: `?weather=fog|storm|heat|clear|soon|rainbow`, và `?rain=1` (mưa to), `?rain=0.5`, `?rain=0` (tạnh).
+ * Có cả hai thì `rain` quyết định lượng mưa. `?temp=12` ép nhiệt độ.
  */
 export function parseForced(search: string): Partial<Weather> {
   const q = new URLSearchParams(search);
@@ -127,6 +129,10 @@ export function parseForced(search: string): Partial<Weather> {
     out.rain = Math.min(1, Math.max(0, n));
     if (out.rain === 0) out.storm = 0;
   }
+  // `?temp=12`: ép nhiệt độ (để xem nhân vật mặc áo rét, áo chống nắng).
+  const tv = q.get('temp');
+  const temp = Number(tv);
+  if (tv !== null && tv !== '' && Number.isFinite(temp)) out.temp = Math.min(45, Math.max(0, temp));
   return out;
 }
 
@@ -139,6 +145,31 @@ export function weatherAt(ms: number, isLive: boolean): Weather {
   const w = simulated(ms);
   const real = isLive && live.ok ? { rain: live.rain, fog: live.fog, storm: live.storm, temp: live.temp ?? w.temp } : w;
   return { ...real, ...forced };
+}
+
+/** `?weather=rainbow`: ép cảnh "vừa tạnh mưa" để xem cầu vồng. */
+export const forcedRainbow = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('weather')?.trim().toLowerCase() === 'rainbow';
+
+/** Cầu vồng còn ở lại chừng này phút sau khi tạnh. */
+export const RAINBOW_MINUTES = 25;
+
+/** Lần gần nhất thời tiết thật có mưa (ms theo đồng hồ thật), 0 nếu chưa thấy. */
+let liveRainAt = 0;
+
+/**
+ * Lượng mưa của cơn mưa vừa dứt trong vòng `RAINBOW_MINUTES` phút trước (0 nếu không có).
+ * Đang chạy giờ thật thì nhớ lại lần gần nhất thấy mưa, còn lại thì nhìn lùi trong thời tiết mô phỏng.
+ */
+export function rainJustNow(ms: number, isLive: boolean, realMs = Date.now()): number {
+  if (forcedRainbow) return 1;
+  if (forced.rain !== undefined) return 0;
+  if (isLive && live.ok) {
+    if (live.rain > 0.2) liveRainAt = realMs;
+    return liveRainAt > 0 && realMs - liveRainAt < RAINBOW_MINUTES * 60_000 ? 0.6 : 0;
+  }
+  let past = 0;
+  for (let back = 5; back <= RAINBOW_MINUTES; back += 5) past = Math.max(past, simulated(ms - back * 60_000).rain);
+  return past;
 }
 
 /** Mưa tới trong vòng chừng này phút thì coi là "sắp mưa". */

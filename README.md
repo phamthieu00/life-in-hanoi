@@ -50,6 +50,14 @@ lông, dạo phố đi bộ Hồ Gươm hay ra quán bia với bạn; Tết thì
     <td width="50%"><img src="docs/screenshots/chuon-chuon.jpg" alt="Đàn chuồn chuồn bay thấp quanh nhân vật đang chạy xe máy trên phố" /><br />Chuồn chuồn bay thấp, sắp mưa</td>
     <td width="50%"><img src="docs/screenshots/so-lieu.jpg" alt="Thẻ Số liệu trong bảng lịch: số giờ ngồi máy, số cốc cà phê, số km đi xe máy và đi bộ" /><br />Số liệu trong ngày</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/mua-hoa.jpg" alt="Phố tháng Năm: hàng cây ven đường có những tán phượng đỏ và bằng lăng tím" /><br />Tháng Năm, phượng đỏ và bằng lăng tím</td>
+    <td width="50%"><img src="docs/screenshots/cau-vong.jpg" alt="Cầu vồng vắt ngang trời bên căn phòng trọ sau cơn mưa" /><br />Cầu vồng sau mưa</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/ao-ret.jpg" alt="Trưa mùa đông 11 độ, nhân vật mặc áo phao quàng khăn đỏ ngồi ăn phở vỉa hè, thẻ đồng hồ ghi AQI 190" /><br />Ngày rét: áo phao, khăn quàng, chỉ số không khí</td>
+    <td width="50%"><img src="docs/screenshots/tong-ket.jpg" alt="Bảng tổng kết năm 2026: 2.718 giờ ngồi máy, 1.050 cốc cà phê, 3.904 km xe máy và các con số khác" /><br />Tổng kết năm</td>
+  </tr>
 </table>
 
 ## Chạy
@@ -77,6 +85,9 @@ pnpm build      # kiểm tra kiểu + build ra thư mục dist/
 | Hàng rong: giờ nào ra phố, hoa và quả theo tháng, lời rao | `src/core/vendors.ts` |
 | Tên bài, nhịp và vòng hợp âm của radio lo-fi | `src/audio/lofi.ts` |
 | Các dòng trong thẻ "Số liệu" | `src/core/stats.ts` |
+| Các dòng trong bảng tổng kết năm | `src/core/year.ts` |
+| Mùa hoa: tháng nào cây gì nở, màu gì, bao nhiêu phần cây đổi màu | `BLOOMS` trong `src/core/flowers.ts` |
+| Mấy độ thì mặc áo khoác, áo phao; màu áo; AQI bao nhiêu thì đeo khẩu trang | `src/core/outfit.ts`, `MASK_AQI` trong `src/core/air.ts` |
 | Câu thoại, dáng và chỗ đứng theo từng hoạt động | `src/director/script.ts` |
 
 Các khu có thể chọn (khoá `home`, `office`, `cafe` trong `me.ts`): `cau_giay`, `ba_dinh`, `dong_da`,
@@ -93,7 +104,9 @@ Thêm tham số vào địa chỉ trang:
 | `&speed=60` | Tua nhanh (tối đa 3600 lần). |
 | `&weekend=cafe` | Ép ngày nghỉ làm một việc: `home`, `cafe`, `badminton`, `lake`, `beer`, `que`, hoặc `auto`. |
 | `&rain=1` | Ép trời mưa (`0` là tạnh). |
-| `&weather=fog` | Ép thời tiết: `fog` (sương mù), `storm` (giông sét), `heat` (nắng nóng), `soon` (sắp mưa, chuồn chuồn bay thấp), `clear` (trời quang). |
+| `&weather=fog` | Ép thời tiết: `fog` (sương mù), `storm` (giông sét), `heat` (nắng nóng), `soon` (sắp mưa, chuồn chuồn bay thấp), `rainbow` (vừa tạnh, có cầu vồng), `clear` (trời quang). |
+| `&temp=12` | Ép nhiệt độ (độ C), để xem nhân vật mặc áo rét hay áo chống nắng. |
+| `&aqi=180` | Ép chỉ số không khí AQI (0–500). |
 | `&season=noel` | Ép trang trí theo mùa: `noel`, `tet`, `trungthu`, `cohoa`, hoặc `none` để tắt. |
 | `&nvim=ts` | Mở ngay một buổi code trong neovim: `ts`, `tsx`, `py`, `go`, `codex`, `exporter`, `yaml`, `md`. |
 
@@ -121,6 +134,9 @@ chọn ngày nghỉ và các tính năng dưới đây.
 - 📊 **Số liệu**: thẻ thứ ba của bảng lịch đếm ngày hôm đó tới lúc đang xem: số giờ ngồi máy, số cốc cà phê, số
   km đi xe máy và đi bộ, số phút vận động, đọc sách, nấu ăn, giờ ngủ. Số km tính từ đúng quãng đường nhân vật
   đi trên bản đồ.
+- 🎉 **Tổng kết năm**: cộng dồn số liệu từ 1/1 tới ngày đang xem: giờ ngồi máy, cốc cà phê, km xe máy, buổi tập,
+  bữa ăn quán, tối bia, ngày ở quê, giờ ngủ trung bình. Mở từ thẻ Số liệu hoặc phím `Y`; nút "Lưu thành ảnh" xuất
+  một tấm ảnh dọc để chia sẻ.
 - 📻 **Radio lo-fi**: chiếc radio trên bàn thấp trong phòng trọ tự phát nhạc lúc code và đọc sách buổi tối. Nhạc
   được tổng hợp ngay trên trình duyệt, cứ bốn phút đổi một bài; tên bài hiện trên thẻ trạng thái. Bấm vào
   radio, vào tên bài hoặc phím `R` để tắt / bật (cần bật âm thanh 🔇 trước mới nghe được).
@@ -132,7 +148,7 @@ Bấm vào đồ vật và người trong cảnh thì có phản ứng: nhân v�
 xe bấm còi, màn hình mở terminal.
 
 Phím tắt: `←` `→` hoạt động trước / sau, `1`–`4` tốc độ, `N` bây giờ, `M` bản đồ, `T` terminal,
-`L` lịch hôm nay, `P` chụp bưu thiếp, `C` điện ảnh, `D` tua cả ngày, `B` sổ tem, `S` âm thanh, `R` radio, `H` ẩn giao
+`L` lịch hôm nay, `P` chụp bưu thiếp, `C` điện ảnh, `D` tua cả ngày, `B` sổ tem, `S` âm thanh, `R` radio, `Y` tổng kết năm, `H` ẩn giao
 diện, `?` bảng trợ giúp, `Esc` đóng lớp đang mở.
 
 Bấm nút 🔇 ở góc trên bên phải để bật âm thanh nền: tiếng xe cộ và còi ngoài phố, tiếng máy xe khi đi
@@ -145,6 +161,18 @@ chọn cho lần sau.
 - Thời tiết thật lấy từ Open-Meteo, chỉ gửi toạ độ chung của Hà Nội. Tắt bằng `liveWeather: false`
   trong `me.ts`; khi tắt hoặc mất mạng thì thời tiết được mô phỏng theo ngày: sương mù sáng tháng
   12–4, giông chiều tối tháng 5–9, có đợt nắng nóng mùa hè.
+- Chỉ số không khí (AQI, thang của Mỹ) hiện dưới dòng thời tiết. Lúc xem giờ thật thì lấy số đo của Hà Nội từ
+  Open-Meteo (cũng chỉ gửi toạ độ chung, cùng công tắc `liveWeather`); du hành thời gian hoặc mất mạng thì mô phỏng:
+  mùa đông bụi hơn mùa hè, mưa thì sạch bớt. Từ AQI 100 trời bắt đầu mờ đục; từ 151 nhân vật đeo khẩu trang khi
+  đi đường.
+- Nhân vật mặc theo thời tiết (`src/core/outfit.ts`): từ 15 độ trở xuống mặc áo phao quàng khăn khi ra ngoài và áo
+  khoác mỏng trong phòng, 15–21 độ khoác áo mỏng khi ra đường, nắng gắt mà đi xe thì áo chống nắng và khẩu trang.
+- Mười hai mùa hoa (`src/core/flowers.ts`): mỗi tháng một phần cây ven đường đổi màu theo loài đang nở hoặc thay
+  lá: đào tháng 2, sưa và ban tháng 3, phượng đỏ và bằng lăng tím tháng 5–6, hoa sữa tháng 10, lá vàng tháng 11,
+  bàng lá đỏ tháng 12–1. Tên mùa hiện trong bảng lịch.
+- Cầu vồng hiện trong chừng 25 phút sau cơn mưa, khi trời còn nắng và mặt trời chưa lên quá cao. Ngoài đời cầu vồng
+  nằm đối diện mặt trời; ở đây nó được đặt trước ống kính để góc máy nào cũng thấy.
+- Tiêu đề thẻ trình duyệt đổi theo việc đang làm và giờ, ví dụ "💻 Làm việc ở văn phòng · 15:00".
 - Sét cách nhau ít nhất 8 giây và mỗi lần nháy tối đa hai cái; máy bật "giảm chuyển động" thì sét và
   pháo hoa chỉ sáng nhẹ.
 - Hai dịp Tết trang hiển thị công khai là nhân vật đã về quê, tức là phòng trọ đang vắng. Ngại thì đặt
@@ -221,7 +249,7 @@ kubectl apply -k deploy/k8s
 ```
 
 Cấu hình nginx ở `deploy/nginx/`. Chính sách CSP trong `security-headers.conf` chỉ cho phép gọi tới
-`https://api.open-meteo.com`; nếu sau này trang tải tài nguyên từ tên miền khác thì phải bổ sung.
+`https://api.open-meteo.com` và `https://air-quality-api.open-meteo.com`; nếu sau này trang tải tài nguyên từ tên miền khác thì phải bổ sung.
 CI (`.github/workflows/ci.yml`) chạy test, build và build thử image mỗi lần push, chưa có bước đẩy
 image lên registry.
 
