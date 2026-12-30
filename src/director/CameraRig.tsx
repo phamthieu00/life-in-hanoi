@@ -23,6 +23,9 @@ const MAX_FOV_GAIN = Math.tan(MathUtils.degToRad(MAX_FOV / 2)) / TAN_BASE;
  */
 const KEEP = { interior: 0.38, city: 0.4, overview: 0.62 };
 const OVERVIEW_MAX = 2600;
+/** Chế độ điện ảnh: máy lượn qua lại quanh điểm nhìn (radian) và tiến lùi nhẹ. Trên đường thì lượn ít hơn để xe không ra khỏi khung. */
+const CINE = { swing: 0.42, roadSwing: 0.2, dolly: 0.07 };
+const Y_AXIS = new Vector3(0, 1, 0);
 
 /** Đang đi ngoài đường: phố Hà Nội hoặc quốc lộ. */
 const onRoad = () => stage.scene === 'city' || stage.scene === 'road';
@@ -45,7 +48,7 @@ const narrowness = (aspect: number) => MathUtils.clamp((1.5 / aspect - 1) / 1.1,
  * Tính góc máy cần tới (goalPos, goalFocus) từ góc máy của Director và tỉ lệ khung hình. Trả về góc mở ống kính.
  * Ở khung ngang từ 16:10 trở lên kết quả đúng bằng góc máy gốc.
  */
-function frame(aspect: number, height: number, overview: boolean): number {
+function frame(aspect: number, height: number, overview: boolean, cine: number | null): number {
   if (overview && aspect < TALL_ASPECT) {
     const cos = Math.cos(TALL_ELEV);
     const sin = Math.sin(TALL_ELEV);
@@ -74,6 +77,10 @@ function frame(aspect: number, height: number, overview: boolean): number {
   }
   delta.copy(stage.camPos).sub(stage.focus);
   if (overview) dolly = Math.min(dolly, (OVERVIEW_MAX - 50) / delta.length());
+  else if (cine !== null) {
+    delta.applyAxisAngle(Y_AXIS, Math.sin(cine * 0.17) * (onRoad() ? CINE.roadSwing : CINE.swing));
+    dolly *= 1 - CINE.dolly + Math.sin(cine * 0.11 + 1) * CINE.dolly;
+  }
   goalPos.copy(goalFocus).addScaledVector(delta, dolly);
   return MathUtils.radToDeg(2 * Math.atan(TAN_BASE * fovGain));
 }
@@ -87,6 +94,7 @@ export function CameraRig() {
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const { camera, clock } = useThree();
   const overview = useApp((s) => s.overview);
+  const cinema = useApp((s) => s.cinema);
   /** Thông số ống kính đang áp dụng, để chỉ cập nhật ma trận chiếu khi có thay đổi. */
   const lens = useRef({ fov: BASE_FOV, shift: 0, w: 0, h: 0 });
 
@@ -94,13 +102,18 @@ export function CameraRig() {
     stage.camSnap = true;
   }, [overview]);
 
+  // Thoát điện ảnh thì coi như người xem chưa đụng vào camera, để máy trượt về góc mặc định.
+  useEffect(() => {
+    if (!cinema) stage.userActiveAt = -1e9;
+  }, [cinema]);
+
   useFrame((state, dt) => {
     const c = controls.current;
     if (!c) return;
     const { width, height } = state.size;
     // Xoay máy khi đang xem toàn cảnh: bố cục bản đồ đổi hẳn nên nhảy thẳng tới góc máy mới.
     if (overview && lens.current.w > 0 && width / height < TALL_ASPECT !== lens.current.w / lens.current.h < TALL_ASPECT) stage.camSnap = true;
-    const fov = frame(width / height, height, overview);
+    const fov = frame(width / height, height, overview, cinema ? clock.elapsedTime : null);
 
     // Dời tâm ảnh theo chiều dọc (như dịch ống kính, không đổi phối cảnh) để điểm nhìn nằm giữa vùng trống
     // giữa các thẻ trên và dưới. Áp dụng ở bố cục thu gọn và khung dọc; khung ngang trên máy tính giữ nguyên như cũ.
@@ -123,7 +136,8 @@ export function CameraRig() {
       }
     }
 
-    const idle = clock.elapsedTime - stage.userActiveAt;
+    // Điện ảnh: máy tự lượn, không chờ người xem thả tay.
+    const idle = cinema ? Infinity : clock.elapsedTime - stage.userActiveAt;
     const hold = onRoad() ? 5 : 14;
     // Khi tua nhanh trên phố, nhân vật chạy quá nhanh để camera đuổi kịp một cách mượt mà: bám cứng luôn.
     const fast = onRoad() && !overview && useApp.getState().speed > 20;
@@ -151,6 +165,7 @@ export function CameraRig() {
       ref={controls}
       makeDefault
       enablePan={overview}
+      enableRotate={!cinema}
       enableDamping={false}
       minDistance={overview ? 150 : 3}
       maxDistance={overview ? OVERVIEW_MAX : 70}

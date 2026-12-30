@@ -3,11 +3,16 @@ import { Suspense, useEffect } from 'react';
 import { CameraRig } from './director/CameraRig';
 import { Director } from './director/Director';
 import { TerminalOverlay } from './terminal/TerminalOverlay';
+import { Cinema } from './ui/Cinema';
 import { Help } from './ui/Help';
 import { Hud } from './ui/Hud';
+import { Intro } from './ui/Intro';
+import { Plan } from './ui/Plan';
+import { Postcard, ShotBridge } from './ui/Postcard';
 import { useShortcuts } from './ui/shortcuts';
 import { MAX_DPR } from './ui/viewport';
 import './ui/responsive.css';
+import './ui/polish.css';
 
 export function App() {
   // Safari trên iOS vẫn phóng to cả trang khi chụm hai ngón dù đã có touch-action; chặn để cử chỉ đó chỉ điều khiển camera.
@@ -30,11 +35,17 @@ export function App() {
           <Director />
         </Suspense>
         <CameraRig />
+        <ShotBridge />
       </Canvas>
+      <div id="vignette" />
       <div id="fade" />
       <Hud />
+      <Plan />
+      <Cinema />
       <TerminalOverlay />
       <Help />
+      <Postcard />
+      <Intro />
     </>
   );
 }

@@ -30,6 +30,14 @@ lông, dạo phố đi bộ Hồ Gươm hay ra quán bia với bạn; Tết thì
     <td width="50%"><img src="docs/screenshots/bia-hoi.jpg" alt="Nhóm bạn ngồi bàn thấp trước quán bia, treo đèn ông sao" /><br />Bia hơi với bạn, mùa Trung Thu</td>
     <td width="50%"><img src="docs/screenshots/suong-mu.jpg" alt="Đường phố buổi sáng chìm trong sương mù" /><br />Sáng sương mù trên đường đi làm</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/dem-trang.jpg" alt="Phòng trọ ban đêm giữa biển mây, trăng tròn treo bên trái, giao diện chuyển sang tông tối" /><br />Đêm trăng, giao diện tự chuyển tông tối</td>
+    <td width="50%"><img src="docs/screenshots/hoang-hon.jpg" alt="Văn phòng lúc hoàng hôn, mây nhuộm màu cam trôi quanh căn phòng" /><br />Hoàng hôn ở văn phòng</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/lich.jpg" alt="Bảng lịch hôm nay mở ở bên phải, liệt kê từng hoạt động kèm giờ" /><br />Lịch hôm nay, bấm để nhảy tới</td>
+    <td width="50%"><img src="docs/screenshots/buu-thiep.jpg" alt="Tấm bưu thiếp chụp căn phòng đêm Trung Thu, có tem và dấu bưu điện Hà Nội" /><br />Chụp bưu thiếp gửi bạn bè</td>
+  </tr>
 </table>
 
 ## Chạy
@@ -72,16 +80,24 @@ Thêm tham số vào địa chỉ trang:
 | `&season=noel` | Ép trang trí theo mùa: `noel`, `tet`, `trungthu`, `cohoa`, hoặc `none` để tắt. |
 | `&nvim=ts` | Mở ngay một buổi code trong neovim: `ts`, `tsx`, `py`, `go`, `codex`, `exporter`, `yaml`, `md`. |
 
-Trên giao diện: bấm vào thanh thời gian để nhảy giờ, nút tốc độ để tua, "Bây giờ" để về giờ thật,
-"Toàn cảnh" để xem bản đồ, "Terminal" để phóng to màn hình (có nút gây sự cố cho vui).
-Kéo chuột để xoay camera, cuộn để phóng to thu nhỏ. Trên điện thoại: kéo một ngón để xoay, chụm hai
-ngón để phóng to thu nhỏ, nút ⚙️ mở bảng tốc độ và lựa chọn ngày nghỉ.
+Trên giao diện: bấm hoặc giữ và kéo trên thanh thời gian để tua qua cả ngày (rê chuột để xem trước giờ
+và hoạt động ở đó), nút tốc độ để tua, "Bây giờ" để về giờ thật, "Toàn cảnh" để xem bản đồ, "Terminal"
+để phóng to màn hình (có nút gây sự cố cho vui). Kéo chuột để xoay camera, cuộn để phóng to thu nhỏ.
+Trên điện thoại: kéo một ngón để xoay, chụm hai ngón để phóng to thu nhỏ, nút ⚙️ mở bảng tốc độ, lựa
+chọn ngày nghỉ và ba tính năng dưới đây.
+
+- 📋 **Lịch hôm nay**: danh sách hoạt động trong ngày kèm giờ, giờ mặt trời mọc / lặn và tuần trăng. Bấm
+  một dòng để nhảy tới, mũi tên để sang ngày trước / sau, bấm vào ngày để chọn ngày bất kỳ.
+- 📸 **Bưu thiếp**: chụp cảnh hiện tại (không kèm giao diện) thành tấm thiếp có giờ, hoạt động, tem và dấu
+  bưu điện; tải về dạng PNG hoặc chia sẻ thẳng từ điện thoại. Ảnh ghép ngay trên trình duyệt, không gửi đi đâu.
+- 🎥 **Điện ảnh**: ẩn giao diện, thêm hai dải đen và dòng chú thích, máy quay tự lượn chậm quanh cảnh.
 
 Bấm vào đồ vật và người trong cảnh thì có phản ứng: nhân vật vẫy tay trả lời, mèo kêu, đèn bật tắt,
 xe bấm còi, màn hình mở terminal.
 
 Phím tắt: `←` `→` hoạt động trước / sau, `1`–`4` tốc độ, `N` bây giờ, `M` bản đồ, `T` terminal,
-`S` âm thanh, `H` ẩn giao diện, `?` bảng trợ giúp.
+`L` lịch hôm nay, `P` chụp bưu thiếp, `C` điện ảnh, `S` âm thanh, `H` ẩn giao diện, `?` bảng trợ giúp,
+`Esc` đóng lớp đang mở.
 
 Bấm nút 🔇 ở góc trên bên phải để bật âm thanh nền: tiếng xe cộ và còi ngoài phố, tiếng máy xe khi đi
 đường, tiếng mưa, tiếng gõ phím, chuông báo khi có sự cố, tiếng rì rầm ở quán cà phê, tiếng dế ban
@@ -103,6 +119,13 @@ chọn cho lần sau.
   Noel; Tết Nguyên đán (7 ngày trước đến 7 ngày sau mùng 1, theo bảng 2025–2035 trong
   `src/core/season.ts`) có đào, quất, đèn lồng, cờ đỏ sao vàng; Trung Thu (7 ngày
   trước đến hết rằm tháng 8) có đèn ông sao và bánh nướng; cờ hoa vào 29/4–1/5, 30/8–3/9 và 9–10/10.
+- Bầu trời: các căn phòng nổi giữa biển mây, màu trời chuyển theo giờ; ban đêm có sao lấp lánh, thỉnh
+  thoảng có sao băng, mặt trăng tròn khuyết đúng tuần trăng thật (`src/core/moon.ts`). Giao diện tự
+  chuyển tông tối khi trời tối.
+- Những thứ nhỏ theo giờ và theo mùa (`src/core/ambient.ts`): đàn chim ban ngày, bụi nắng trong phòng,
+  bóng bay lạc, diều chiều hè (tháng 4–9), đom đóm ở quê và bên hồ đêm ấm (tháng 4–10), cánh đào rơi dịp
+  Tết và tháng 2–3, lá vàng tháng 10–11, đèn trời đêm Tết và Trung Thu. Máy bật "giảm chuyển động" thì
+  không có sao băng và các thẻ không trượt vào lúc mở trang.
 - Pháo hoa bắn 15 phút: lúc 00:00 ngày 1/1 và mùng 1 Tết, lúc 21:00 các ngày 30/4, 2/9 và 10/10.
 
 ## Triển khai

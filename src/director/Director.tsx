@@ -33,6 +33,9 @@ import { Tap } from '../sets/Tap';
 import { RoadSet } from '../sets/RoadSet';
 import { ROOM_CAM, ROOM_SPOTS, RoomSet } from '../sets/RoomSet';
 import { terms } from '../terminal/engine';
+import { Ambient } from '../world/Ambient';
+import { Particles } from '../world/Particles';
+import { Backdrop } from '../world/Backdrop';
 import { City, SITES } from '../world/City';
 import { TRIP_KM, laneX, planHighway, type Highway } from '../world/highway';
 import { buildRoute, nodePos, placeNode, planRide, rideAt, routeNodes, sampleRoute, type RidePlan, type Route } from '../world/roadGraph';
@@ -455,6 +458,9 @@ export function Director() {
   return (
     <>
       <Sky />
+      <Backdrop />
+      <Ambient />
+      <Particles />
       <Rain />
       {!overview && scene === 'room' && <RoomSet />}
       {!overview && scene === 'office' && <OfficeSet />}

@@ -1,41 +1,18 @@
-import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { SoundToggle } from '../audio/SoundToggle';
-import { ME } from '../config/me';
-import { ACT_META, type Scene, type Spot } from '../config/schedule';
+import { ACT_META } from '../config/schedule';
+import { skyStrip } from '../core/almanac';
 import { isLive, simNow, useApp } from '../core/clock';
-import { env } from '../core/env';
+import { env, sunTimes } from '../core/env';
+import { clamp } from '../core/rng';
 import { resolve, type Resolved, type WeekendMode } from '../core/schedule';
 import { stage } from '../core/stage';
 import { DAY_S, fmtClock, fmtDate, fmtDuration, startOfHanoiDay } from '../core/time';
 import { terms } from '../terminal/engine';
-import { PLACES } from '../world/roadGraph';
+import { whereLabel } from './labels';
+import { takePhoto } from './photo';
 import { SPEEDS } from './shortcuts';
 import { hudInsets } from './viewport';
-
-const placeName = (key: string) => PLACES[key]?.name ?? key;
-
-const SPOT_LABEL: Record<Spot, () => string> = {
-  home: () => `Phòng trọ · ${placeName(ME.home)}`,
-  office: () => `Văn phòng · ${placeName(ME.office)}`,
-  cafe: () => `Quán cà phê · ${placeName(ME.cafe)}`,
-  gym: () => `Phòng gym · ${placeName(ME.gym)}`,
-  que: () => `Ở quê · ${ME.que}`,
-  court: () => `Nhà thi đấu · ${placeName(ME.court)}`,
-  lake: () => 'Phố đi bộ · Hồ Gươm',
-  beer: () => `Quán bia · ${placeName(ME.beer)}`,
-};
-
-function whereLabel(r: Resolved): string {
-  const scene: Scene = r.seg.scene;
-  if (scene === 'room') return SPOT_LABEL.home();
-  if (scene === 'office') return SPOT_LABEL.office();
-  if (scene === 'cafe') return SPOT_LABEL.cafe();
-  if (scene === 'gym') return SPOT_LABEL.gym();
-  if (scene === 'que' || scene === 'court' || scene === 'lake' || scene === 'beer') return SPOT_LABEL[scene]();
-  if (scene === 'road') return `Quốc lộ 1A · Hà Nội – ${ME.que}`;
-  if (scene === 'lunch') return `Quán ăn vỉa hè · ${placeName(ME.office)}`;
-  return 'Trên đường phố Hà Nội';
-}
 
 function weatherIcon(): string {
   if (env.storm > 0.5) return '⛈️';
@@ -59,28 +36,66 @@ const WEEKEND_OPTIONS: [WeekendMode, string][] = [
 
 function Timeline({ r }: { r: Resolved }) {
   const jumpTo = useApp((s) => s.jumpTo);
-  const bar = useRef<HTMLDivElement>(null);
-  // Bấm ở đâu trên thẻ cũng nhảy giờ (vùng chạm đủ cao cho ngón tay); vị trí ngang vẫn tính theo thanh màu.
-  const onClick = (e: MouseEvent<HTMLDivElement>) => {
-    const box = bar.current!.getBoundingClientRect();
-    const frac = Math.min(0.9999, Math.max(0, (e.clientX - box.left) / box.width));
-    jumpTo(startOfHanoiDay(simNow()) + frac * DAY_S * 1000);
+  const track = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
+  /** Vị trí con trỏ trên thanh (0 – 1) để hiện giờ và hoạt động ở đó; null khi không rê vào. */
+  const [hover, setHover] = useState<number | null>(null);
+  const sky = useMemo(() => skyStrip(r.time.doy), [r.time.doy]);
+
+  // Vị trí ngang tính theo thanh màu, dù bấm ở đâu trên thẻ (vùng chạm đủ cao cho ngón tay).
+  const fracAt = (clientX: number) => {
+    const box = track.current!.getBoundingClientRect();
+    return clamp((clientX - box.left) / box.width, 0, 0.9999);
   };
+  const go = (frac: number) => jumpTo(startOfHanoiDay(simNow()) + frac * DAY_S * 1000);
+  const onDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    dragging.current = true;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const frac = fracAt(e.clientX);
+    setHover(frac);
+    go(frac);
+  };
+  // Giữ và kéo để tua qua cả ngày; chuột rê không bấm thì chỉ xem trước.
+  const onMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const frac = fracAt(e.clientX);
+    if (dragging.current) go(frac);
+    if (dragging.current || e.pointerType === 'mouse') setHover(frac);
+  };
+  const onUp = (e: ReactPointerEvent<HTMLDivElement>) => {
+    dragging.current = false;
+    if (e.pointerType !== 'mouse') setHover(null);
+  };
+
+  const { rise, set } = sunTimes(r.time.doy);
+  const hour = r.time.secOfDay / 3600;
+  const at = hover === null ? null : hover * DAY_S;
+  const seg = at === null ? null : (r.plan.find((p) => at >= p.start && at < p.end) ?? r.seg);
   return (
-    <div className="card timeline-card" onClick={onClick}>
+    <div className="card timeline-card" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onPointerLeave={() => !dragging.current && setHover(null)}>
       <div className="timeline">
-        <div className="timeline-bar" ref={bar} title="Bấm để nhảy tới giờ đó">
-          {r.plan.map((seg, i) => (
-            <div
-              key={i}
-              className={`timeline-seg ${i === r.index ? 'timeline-seg-now' : ''}`}
-              style={{ left: `${(seg.start / DAY_S) * 100}%`, width: `${((seg.end - seg.start) / DAY_S) * 100}%`, background: ACT_META[seg.activity].color }}
-              title={`${fmtClock(seg.start)} – ${fmtClock(seg.end)} · ${ACT_META[seg.activity].label}`}
-            >
-              {(seg.end - seg.start) / DAY_S > 0.045 && <span>{ACT_META[seg.activity].emoji}</span>}
+        <div className="timeline-track" ref={track}>
+          <div className="timeline-bar" title="Bấm hoặc kéo để nhảy tới giờ đó">
+            <div className="timeline-sky" style={{ background: sky }} />
+            {r.plan.map((p, i) => (
+              <div
+                key={i}
+                className={`timeline-seg ${i === r.index ? 'timeline-seg-now' : ''}`}
+                style={{ left: `${(p.start / DAY_S) * 100}%`, width: `${((p.end - p.start) / DAY_S) * 100}%`, background: ACT_META[p.activity].color }}
+              >
+                {(p.end - p.start) / DAY_S > 0.045 && <span>{ACT_META[p.activity].emoji}</span>}
+              </div>
+            ))}
+            {hover !== null && <div className="timeline-ghost" style={{ left: `${hover * 100}%` }} />}
+          </div>
+          <div className="timeline-now" style={{ left: `${(r.time.secOfDay / DAY_S) * 100}%` }}>
+            <span className="timeline-knob">{hour >= rise && hour < set ? '☀️' : '🌙'}</span>
+          </div>
+          {at !== null && seg && (
+            <div className="timeline-tip" style={{ left: `clamp(92px, ${hover! * 100}%, calc(100% - 92px))` }}>
+              <b>{fmtClock(at)}</b> {ACT_META[seg.activity].emoji} {ACT_META[seg.activity].label}
             </div>
-          ))}
-          <div className="timeline-now" style={{ left: `${(r.time.secOfDay / DAY_S) * 100}%` }} />
+          )}
         </div>
         <div className="timeline-hours">
           {[0, 3, 6, 9, 12, 15, 18, 21, 24].map((h) => (
@@ -99,16 +114,37 @@ export function Hud() {
   const speed = useApp((s) => s.speed);
   const weekend = useApp((s) => s.weekend);
   const overview = useApp((s) => s.overview);
-  const hidden = useApp((s) => s.hudHidden);
-  const { setSpeed, goLive, setWeekend, setOverview, setTermOpen, setHelpOpen } = useApp.getState();
+  const hidden = useApp((s) => s.hudHidden || s.cinema);
+  const planOpen = useApp((s) => s.planOpen);
+  const { setSpeed, goLive, setWeekend, setOverview, setTermOpen, setHelpOpen, setPlanOpen, setCinema } = useApp.getState();
+  /** Giao diện tối khi trời tối. Hai ngưỡng khác nhau để không nhấp nháy lúc chạng vạng. */
+  const [night, setNight] = useState(false);
+  /** Vài giây đầu: các thẻ trượt vào sau màn hình chào. Gỡ lớp này đi để lần hiện lại sau (phím H) không chạy lại. */
+  const [entering, setEntering] = useState(true);
   /** Màn hình nhỏ: bảng tốc độ / ngày nghỉ / thống kê gập lại sau nút ⚙️. */
   const [panel, setPanel] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const id = window.setInterval(() => tick((n) => n + 1), speed > 1 ? 100 : 250);
+    const id = window.setInterval(
+      () => {
+        tick((n) => n + 1);
+        setNight((was) => (env.night > 0.6 ? true : env.night < 0.4 ? false : was));
+      },
+      speed > 1 ? 100 : 250,
+    );
     return () => window.clearInterval(id);
   }, [speed]);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setEntering(false), 3200);
+    return () => window.clearTimeout(id);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = night ? 'night' : 'day';
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', night ? '#0b1130' : '#7cc4f5');
+  }, [night]);
 
   // Chạm ra ngoài bảng điều khiển thì gập bảng lại.
   useEffect(() => {
@@ -148,7 +184,7 @@ export function Hud() {
   const commands = terms.office.stats.commands + terms.home.stats.commands + terms.cafe.stats.commands;
 
   return (
-    <div className={`hud ${hidden ? 'hud-hidden' : ''}`} ref={root}>
+    <div className={`hud ${hidden ? 'hud-hidden' : ''} ${entering ? 'hud-enter' : ''}`} ref={root}>
       <div className="card clock-card">
         <div className="clock-time">
           {fmtClock(r.time.secOfDay)}
@@ -196,6 +232,16 @@ export function Hud() {
           <span className="btn-emoji">💻</span>
           <span className="btn-label"> Terminal</span>
         </button>
+        {/* Ba nút dưới đây chỉ hiện trên máy tính; màn hình nhỏ có hàng tương ứng trong bảng ⚙️. */}
+        <button className={`btn btn-icon btn-extra ${planOpen ? 'btn-on' : ''}`} onClick={() => setPlanOpen(!planOpen)} title="Lịch hôm nay (L)" aria-label="Lịch hôm nay" aria-pressed={planOpen}>
+          📋
+        </button>
+        <button className="btn btn-icon btn-extra" onClick={() => void takePhoto()} title="Chụp bưu thiếp (P)" aria-label="Chụp bưu thiếp">
+          📸
+        </button>
+        <button className="btn btn-icon btn-extra" onClick={() => setCinema(true)} title="Chế độ điện ảnh (C)" aria-label="Chế độ điện ảnh">
+          🎥
+        </button>
         <SoundToggle />
         {/* Chỉ hiện ở nơi có bàn phím (xem .btn-help). */}
         <button className="btn btn-icon btn-help" onClick={() => setHelpOpen(true)} title="Phím tắt (?)" aria-label="Phím tắt">
@@ -207,11 +253,17 @@ export function Hud() {
         <div className="bottom-row">
           <div className={`card status-card ${incident ? 'status-alert' : ''} ${ride ? 'status-riding' : ''}`} style={{ borderColor: meta.color }}>
             <div className="status-emoji" style={{ background: meta.color }}>
-              {meta.emoji}
+              {/* Viền sáng chạy quanh ô: hoạt động này đã đi được bao nhiêu phần. */}
+              <svg className="status-ring" viewBox="0 0 58 58" aria-hidden="true">
+                <rect x="1.5" y="1.5" width="55" height="55" rx="14.5" pathLength={100} strokeDasharray={`${(r.progress * 100).toFixed(1)} 100`} />
+              </svg>
+              <span className="status-emoji-in" key={r.seg.activity}>
+                {meta.emoji}
+              </span>
             </div>
             <div className="status-text">
               <div className="status-title">
-                {meta.label} <span className="status-where">· {whereLabel(r)}</span>
+                {meta.label} <span className="status-where">· {whereLabel(r.seg.scene)}</span>
               </div>
               <div className="status-sub">{stage.status}</div>
               {ride && (
@@ -266,6 +318,18 @@ export function Hud() {
                 ))}
               </div>
             )}
+            <div className="control-row control-extra">
+              <span className="control-label">Khác</span>
+              <button className="chip" onClick={() => (setPanel(false), setPlanOpen(true))}>
+                📋 Lịch
+              </button>
+              <button className="chip" onClick={() => (setPanel(false), void takePhoto())}>
+                📸 Bưu thiếp
+              </button>
+              <button className="chip" onClick={() => (setPanel(false), setCinema(true))}>
+                🎥 Điện ảnh
+              </button>
+            </div>
             <div className="stats">
               <span title="Số lệnh đã gõ trong phiên này">⌨️ {commands} lệnh</span>
               <span title="Số pod đã khởi động lại">♻️ {restarts} pod</span>

@@ -16,6 +16,8 @@ export const env = {
   /** Hướng tới nguồn sáng chính (mặt trời hoặc mặt trăng). */
   lightDir: new Vector3(0.3, 1, 0.4).normalize(),
   sunDir: new Vector3(0.3, 1, 0.4).normalize(),
+  /** Chỗ vẽ mặt trăng trên trời ban đêm: thấp hơn hướng chiếu sáng để còn nhìn thấy khi đi ngoài phố. */
+  moonDir: new Vector3(0.6, 0.5, -0.45).normalize(),
   skyTop: new Color('#3f9cf0'),
   skyHorizon: new Color('#bfe6ff'),
   lightColor: new Color('#fff3dc'),
@@ -115,6 +117,7 @@ export function updateEnv(secOfDay: number, doy: number, dt: number): void {
     alt = -Math.sin(Math.PI * tn);
     env.sunDir.set(-Math.cos(Math.PI * tn), -0.4, 0.45).normalize();
     env.lightDir.set(0.45 * Math.cos(Math.PI * tn), 0.9, -0.4).normalize();
+    env.moonDir.set(0.9 * Math.cos(Math.PI * tn), 0.36 + 0.22 * Math.sin(Math.PI * tn), -0.45).normalize();
   }
   env.alt = alt;
   env.night = 1 - smoothstep(-0.12, 0.1, alt);

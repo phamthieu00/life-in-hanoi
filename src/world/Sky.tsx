@@ -1,13 +1,14 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { useApp } from '../core/clock';
+import { simNow, useApp } from '../core/clock';
 import { env } from '../core/env';
 import { fireClock } from '../core/fireworks';
 import { lightningAt } from '../core/lightning';
-import { lerp, mulberry32 } from '../core/rng';
+import { moonLit, moonPhase } from '../core/moon';
+import { hash2, lerp, mulberry32, smoothstep } from '../core/rng';
 import type { Scene } from '../config/schedule';
-import { stage } from '../core/stage';
+import { isStudio, stage } from '../core/stage';
 import { G, bake } from '../toon/toon';
 import { SHADOW_MAP } from '../ui/viewport';
 
@@ -21,14 +22,99 @@ void main() {
 const FRAG = /* glsl */ `
 uniform vec3 top;
 uniform vec3 horizon;
+uniform vec3 sunDir;
+uniform vec3 sunGlow;
+uniform vec3 moonDir;
+uniform vec3 moonGlow;
+uniform float studio;
+uniform vec2 res;
 varying vec3 vDir;
 void main() {
-  float h = normalize(vDir).y;
+  vec3 d = normalize(vDir);
+  float h = d.y;
   vec3 c = mix(horizon, top, pow(clamp(h, 0.0, 1.0), 0.55));
   if (h < 0.0) c = mix(horizon, horizon * 0.8, clamp(-h * 4.0, 0.0, 1.0));
+  // Quầng sáng quanh mặt trời: rộng và ấm lúc bình minh, hoàng hôn.
+  float s = max(dot(d, sunDir), 0.0);
+  c += sunGlow * (pow(s, 5.0) * 0.3 + pow(s, 40.0) * 0.5) * smoothstep(-0.2, 0.02, h);
+  // Cảnh trong nhà không thấy chân trời: phông trời chuyển màu theo chiều dọc màn hình, sáng nhẹ sau căn phòng.
+  if (studio > 0.0) {
+    vec2 uv = gl_FragCoord.xy / res;
+    vec3 g = mix(horizon, top, smoothstep(0.0, 1.0, uv.y) * 0.9);
+    g += (1.0 - smoothstep(0.0, 0.7, distance(uv, vec2(0.5, 0.56)))) * 0.06;
+    c = mix(c, g, studio);
+  }
+  float m = max(dot(d, moonDir), 0.0);
+  c += moonGlow * (pow(m, 30.0) * 0.3 + pow(m, 420.0) * 0.65);
   gl_FragColor = vec4(c, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
+  // Nhiễu rất nhẹ để dải màu chuyển không bị sọc.
+  gl_FragColor.rgb += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+}`;
+
+const STAR_VERT = /* glsl */ `
+attribute vec3 seed;
+uniform float time;
+uniform float px;
+uniform float studio;
+varying float vTwinkle;
+varying float vTint;
+void main() {
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  vTwinkle = 0.7 + 0.3 * sin(time * (0.7 + seed.x * 1.9) + seed.x * 40.0);
+  vTint = seed.z;
+  gl_PointSize = px * (1.3 + seed.y * seed.y * 3.2) * (0.8 + 0.2 * vTwinkle);
+  // Ngoài phố chỉ vẽ sao phía trên chân trời.
+  if (studio < 0.5 && position.y < 320.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+}`;
+
+const STAR_FRAG = /* glsl */ `
+uniform float alpha;
+varying float vTwinkle;
+varying float vTint;
+void main() {
+  float d = length(gl_PointCoord - 0.5);
+  float a = smoothstep(0.5, 0.12, d);
+  vec3 c = mix(vec3(1.0, 0.93, 0.8), vec3(0.8, 0.88, 1.0), vTint);
+  gl_FragColor = vec4(c, a * alpha * vTwinkle);
+}`;
+
+const UV_VERT = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`;
+
+/** Mặt trăng theo tuần trăng: phần tối chỉ hiện mờ, có vài "biển" trên mặt. */
+const MOON_FRAG = /* glsl */ `
+uniform float phase;
+uniform float alpha;
+varying vec2 vUv;
+float spot(vec2 p, vec2 at, float r) {
+  return 1.0 - smoothstep(r * 0.85, r, distance(p, at));
+}
+void main() {
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  if (r > 1.0) discard;
+  float limb = sqrt(max(0.0, 1.0 - p.y * p.y));
+  float c = cos(phase * 6.2831853);
+  float lit = phase < 0.5 ? smoothstep(-0.04, 0.04, p.x - c * limb) : smoothstep(-0.04, 0.04, -c * limb - p.x);
+  float seas = max(max(spot(p, vec2(-0.32, 0.3), 0.26), spot(p, vec2(0.28, -0.12), 0.2)), max(spot(p, vec2(-0.1, -0.45), 0.15), spot(p, vec2(0.36, 0.42), 0.11)));
+  vec3 col = mix(vec3(0.965, 0.949, 0.875), vec3(0.86, 0.85, 0.8), seas);
+  gl_FragColor = vec4(col, smoothstep(1.0, 0.95, r) * alpha * mix(0.09, 1.0, lit));
+  #include <colorspace_fragment>
+}`;
+
+/** Vệt sao băng: sáng ở đầu, mờ dần về đuôi. */
+const METEOR_FRAG = /* glsl */ `
+uniform float alpha;
+varying vec2 vUv;
+void main() {
+  float across = 1.0 - abs(vUv.y * 2.0 - 1.0);
+  gl_FragColor = vec4(1.0, 0.97, 0.9, pow(vUv.x, 2.2) * across * alpha);
 }`;
 
 /** Cảnh ngoài trời nhưng không phải phố lớn: sương và ánh chớp phủ được cả cảnh. */
@@ -58,6 +144,16 @@ function boltGeometry(seed: number): THREE.BufferGeometry {
   return g;
 }
 
+const calmMq = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+
+/** Cứ bấy nhiêu giây thì có thể có một vệt sao băng, mỗi vệt kéo dài chừng một giây. */
+const METEOR_EVERY = 8;
+const METEOR_LIFE = 0.9;
+const METEOR_CHANCE = 0.45;
+const MOON_GLOW = new THREE.Color('#8fa6ff');
+/** Trong nhà: trăng nằm ở góc trái phía trên căn phòng, tính theo phần của nửa góc nhìn ngang và dọc. */
+const STUDIO_MOON = { yaw: -0.76, pitch: 0.34 };
+
 const WHITE = new THREE.Color('#ffffff');
 const GROUND = new THREE.Color('#9a8f80');
 const _c = new THREE.Color();
@@ -65,15 +161,20 @@ const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 const _p = new THREE.Vector3();
 const _s = new THREE.Vector3();
+const _f = new THREE.Vector3();
+const _r = new THREE.Vector3();
+const _u = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 
 /** Vòm trời, mặt trời, mặt trăng, sao, mây và ánh sáng chung. Đọc mọi thứ từ `env`. */
 export function Sky() {
-  const { scene, camera } = useThree();
+  const { scene, camera, gl } = useThree();
   const overview = useApp((s) => s.overview);
   const dome = useRef<THREE.Mesh>(null);
   const sun = useRef<THREE.Mesh>(null);
   const moon = useRef<THREE.Mesh>(null);
   const stars = useRef<THREE.Points>(null);
+  const meteor = useRef<THREE.Mesh>(null);
   const bolt = useRef<THREE.Mesh>(null);
   const boltGeos = useMemo(() => [3, 14, 25].map(boltGeometry), []);
   const hemi = useRef<THREE.HemisphereLight>(null);
@@ -83,7 +184,16 @@ export function Sky() {
   const skyMat = useMemo(
     () =>
       new THREE.ShaderMaterial({
-        uniforms: { top: { value: new THREE.Color() }, horizon: { value: new THREE.Color() } },
+        uniforms: {
+          top: { value: new THREE.Color() },
+          horizon: { value: new THREE.Color() },
+          sunDir: { value: new THREE.Vector3(0, 1, 0) },
+          sunGlow: { value: new THREE.Color(0, 0, 0) },
+          moonDir: { value: new THREE.Vector3(0, 1, 0) },
+          moonGlow: { value: new THREE.Color(0, 0, 0) },
+          studio: { value: 0 },
+          res: { value: new THREE.Vector2(1, 1) },
+        },
         vertexShader: VERT,
         fragmentShader: FRAG,
         side: THREE.BackSide,
@@ -96,16 +206,61 @@ export function Sky() {
   const starGeo = useMemo(() => {
     const rng = mulberry32(99);
     const pos: number[] = [];
-    for (let i = 0; i < 700; i++) {
+    const seed: number[] = [];
+    // 700 ngôi phía trên chân trời, thêm 520 ngôi phía dưới cho phông trời của các căn phòng.
+    for (let i = 0; i < 1220; i++) {
       const a = rng() * Math.PI * 2;
-      const y = 0.08 + rng() * 0.92;
+      const y = i < 700 ? 0.08 + rng() * 0.92 : 0.08 - rng() * 0.9;
       const r = Math.sqrt(1 - y * y);
       pos.push(Math.cos(a) * r * 4000, y * 4000, Math.sin(a) * r * 4000);
+      seed.push(rng(), rng(), rng());
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('seed', new THREE.Float32BufferAttribute(seed, 3));
     return g;
   }, []);
+
+  const starMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { time: { value: 0 }, px: { value: 1 }, alpha: { value: 0 }, studio: { value: 0 } },
+        vertexShader: STAR_VERT,
+        fragmentShader: STAR_FRAG,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      }),
+    [],
+  );
+
+  const moonMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { phase: { value: 0.5 }, alpha: { value: 0 } },
+        vertexShader: UV_VERT,
+        fragmentShader: MOON_FRAG,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+      }),
+    [],
+  );
+
+  const meteorMat = useMemo(
+    () =>
+      new THREE.ShaderMaterial({
+        uniforms: { alpha: { value: 0 } },
+        vertexShader: UV_VERT,
+        fragmentShader: METEOR_FRAG,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      }),
+    [],
+  );
 
   const clouds = useMemo(() => {
     const rng = mulberry32(7);
@@ -136,7 +291,16 @@ export function Sky() {
     };
   }, [scene]);
 
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
+    const studio = isStudio(stage.scene) && !overview;
+    // Trời quang tới đâu: mưa, sương, giông đều che bớt nắng, trăng và sao.
+    const clear = (1 - env.fog) * (1 - env.storm) * (1 - env.rain * 0.85);
+    const sky = skyMat.uniforms;
+    sky.studio.value = studio ? 1 : 0;
+    gl.getDrawingBufferSize(sky.res.value);
+    sky.sunDir.value.copy(env.sunDir);
+    const lowSun = 1 - smoothstep(0.08, 0.6, env.alt);
+    sky.sunGlow.value.copy(env.lightColor).multiplyScalar((0.28 + 0.62 * lowSun) * clear * smoothstep(-0.12, 0.03, env.alt));
     skyMat.uniforms.top.value.copy(env.skyTop);
     skyMat.uniforms.horizon.value.copy(env.skyHorizon);
     if (env.bolt > 0.01) {
@@ -145,7 +309,12 @@ export function Sky() {
     }
     dome.current!.position.copy(camera.position);
     stars.current!.position.copy(camera.position);
-    (stars.current!.material as THREE.PointsMaterial).opacity = env.night * (1 - env.rain * 0.9) * (1 - env.fog);
+    const starAlpha = env.night * (1 - env.rain * 0.9) * (1 - env.fog);
+    stars.current!.visible = starAlpha > 0.01;
+    starMat.uniforms.alpha.value = starAlpha;
+    starMat.uniforms.time.value = state.clock.elapsedTime;
+    starMat.uniforms.px.value = gl.getPixelRatio();
+    starMat.uniforms.studio.value = studio ? 1 : 0;
 
     const open = stage.scene === 'city' || stage.scene === 'road' || overview;
     const fog = scene.fog as THREE.Fog;
@@ -187,9 +356,46 @@ export function Sky() {
     sun.current!.visible = env.sunDir.y > -0.06 && env.fog < 0.6 && env.storm < 0.5;
     sun.current!.position.copy(camera.position).addScaledVector(env.sunDir, 3600);
     sun.current!.lookAt(camera.position);
-    moon.current!.visible = env.night > 0.4 && env.fog < 0.6 && env.storm < 0.5;
-    moon.current!.position.copy(camera.position).addScaledVector(env.lightDir, 3600);
+    // Mặt trăng: ngoài phố đi theo vòng cung trên trời, trong nhà treo ở góc trái phía sau căn phòng.
+    const cam = camera as THREE.PerspectiveCamera;
+    const moonDir = sky.moonDir.value;
+    if (studio) {
+      _f.copy(stage.focus).sub(stage.camPos).normalize();
+      _r.crossVectors(_f, UP).normalize();
+      _u.crossVectors(_r, _f);
+      const tanV = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+      moonDir.copy(_f).addScaledVector(_r, STUDIO_MOON.yaw * tanV * cam.aspect).addScaledVector(_u, STUDIO_MOON.pitch * tanV).normalize();
+    } else moonDir.copy(env.moonDir);
+    const phase = moonPhase(simNow());
+    const moonAlpha = smoothstep(0.35, 0.8, env.night) * clear;
+    moon.current!.visible = moonAlpha > 0.01;
+    moon.current!.position.copy(camera.position).addScaledVector(moonDir, 3600);
     moon.current!.lookAt(camera.position);
+    // Trăng lưỡi liềm ở vĩ độ Hà Nội nằm nghiêng như con thuyền.
+    moon.current!.rotateZ(-0.5);
+    moonMat.uniforms.phase.value = phase;
+    moonMat.uniforms.alpha.value = moonAlpha;
+    sky.moonGlow.value.copy(MOON_GLOW).multiplyScalar(moonAlpha * (0.25 + 0.75 * moonLit(phase)) * 0.6);
+
+    // Sao băng: thỉnh thoảng một vệt ngang qua phần trên màn hình trong đêm quang.
+    const now = state.clock.elapsedTime;
+    const slot = Math.floor(now / METEOR_EVERY);
+    const life = (now - slot * METEOR_EVERY) / METEOR_LIFE;
+    const shooting = life < 1 && starAlpha > 0.6 && !overview && !calmMq?.matches && hash2(slot, 91) < METEOR_CHANCE;
+    meteor.current!.visible = shooting;
+    if (shooting) {
+      const side = hash2(slot, 3) < 0.5 ? -1 : 1;
+      const angle = -(0.3 + hash2(slot, 4) * 0.5);
+      const nx = lerp(-0.75, 0.75, hash2(slot, 1)) + side * Math.cos(angle) * life * 0.3;
+      const ny = lerp(studio ? 0.2 : 0.5, 0.92, hash2(slot, 2)) + Math.sin(angle) * life * 0.3;
+      _p.set(nx, ny, 0.5).unproject(camera).sub(camera.position).normalize();
+      const mesh = meteor.current!;
+      mesh.position.copy(camera.position).addScaledVector(_p, 3500);
+      mesh.quaternion.copy(camera.quaternion);
+      mesh.rotateZ(side > 0 ? angle : Math.PI - angle);
+      mesh.scale.set(260 + hash2(slot, 5) * 160, 7, 1);
+      meteorMat.uniforms.alpha.value = Math.sin(Math.PI * life);
+    }
 
     _c.copy(WHITE).lerp(env.skyHorizon, 0.3 + env.rain * 0.3 + (0.7 - env.rain * 0.3) * env.fog).multiplyScalar((1 - env.night * 0.72 * (1 - env.fog)) * (1 - env.storm * 0.25));
     clouds.mat.color.copy(_c);
@@ -221,16 +427,16 @@ export function Sky() {
       <mesh ref={dome} material={skyMat} renderOrder={-10} frustumCulled={false}>
         <sphereGeometry args={[4500, 24, 16]} />
       </mesh>
-      <points ref={stars} geometry={starGeo} renderOrder={-9} frustumCulled={false}>
-        <pointsMaterial color="#ffffff" size={2.4} sizeAttenuation={false} transparent opacity={0} depthWrite={false} fog={false} />
-      </points>
+      <points ref={stars} geometry={starGeo} material={starMat} renderOrder={-9} frustumCulled={false} />
       <mesh ref={sun} renderOrder={-9}>
         <circleGeometry args={[190, 32]} />
         <meshBasicMaterial color="#fff3c4" fog={false} toneMapped={false} depthWrite={false} />
       </mesh>
-      <mesh ref={moon} renderOrder={-9}>
-        <circleGeometry args={[120, 32]} />
-        <meshBasicMaterial color="#f6f2df" fog={false} toneMapped={false} depthWrite={false} />
+      <mesh ref={moon} material={moonMat} renderOrder={-9} frustumCulled={false}>
+        <planeGeometry args={[340, 340]} />
+      </mesh>
+      <mesh ref={meteor} material={meteorMat} renderOrder={-8} visible={false} frustumCulled={false}>
+        <planeGeometry args={[1, 1]} />
       </mesh>
       <mesh ref={bolt} geometry={boltGeos[0]} scale={[1000, 1000, 1]} renderOrder={-8} visible={false} frustumCulled={false}>
         <meshBasicMaterial color="#f4f7ff" transparent opacity={0} depthWrite={false} fog={false} toneMapped={false} side={THREE.DoubleSide} />

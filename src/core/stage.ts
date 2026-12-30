@@ -2,6 +2,10 @@ import { Vector3 } from 'three';
 import type { Scene, Spot } from '../config/schedule';
 import type { Term } from '../terminal/engine';
 
+/** Cảnh trong nhà kiểu nhà búp bê: không thấy đường chân trời, phía sau là phông trời (mây trôi, sao, trăng). */
+const STUDIO = new Set<Scene>(['room', 'office', 'cafe', 'gym', 'court']);
+export const isStudio = (scene: Scene): boolean => STUDIO.has(scene);
+
 export type QueMode = '' | 'wrap' | 'boil' | 'feast' | 'greet' | 'tea' | 'watch' | 'sleep';
 
 /**

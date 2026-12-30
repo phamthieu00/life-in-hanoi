@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useApp } from '../core/clock';
 import { reactions } from '../core/reactions';
 import { HELP } from './shortcuts';
+import { COARSE } from './viewport';
 
 const HINT_KEY = 'hint';
 const HINT_MS = 14000;
@@ -39,22 +40,23 @@ function Hint() {
 }
 
 /** Vừa ẩn giao diện: nhắc cách hiện lại trong vài giây. */
-function HiddenNote() {
+function HiddenNote({ text }: { text: string }) {
   const [on, setOn] = useState(true);
   useEffect(() => {
     const id = window.setTimeout(() => setOn(false), 2600);
     return () => window.clearTimeout(id);
   }, []);
-  return on ? <div className="toast">Nhấn H để hiện lại giao diện</div> : null;
+  return on ? <div className="toast">{text}</div> : null;
 }
 
 export function Help() {
   const open = useApp((s) => s.helpOpen);
   const hidden = useApp((s) => s.hudHidden);
+  const cinema = useApp((s) => s.cinema);
   const { setHelpOpen } = useApp.getState();
   return (
     <>
-      {hidden ? <HiddenNote /> : <Hint />}
+      {cinema ? <HiddenNote key="cinema" text={COARSE ? 'Bấm ✕ Thoát để rời chế độ điện ảnh' : 'Nhấn C hoặc Esc để thoát chế độ điện ảnh'} /> : hidden ? <HiddenNote text="Nhấn H để hiện lại giao diện" /> : <Hint />}
       {open && (
         <div className="help-wrap" onClick={() => setHelpOpen(false)}>
           <div className="card help" role="dialog" aria-label="Phím tắt" onClick={(e) => e.stopPropagation()}>

@@ -1,0 +1,21 @@
+import type { Season } from './season';
+
+/** Thứ đang rơi ngoài trời theo mùa: cánh đào dịp Tết và tháng 2 – 3, lá vàng mùa thu tháng 10 – 11. */
+export type Falling = 'petals' | 'leaves';
+
+export function fallingAt(month: number, season: Season | null): Falling | null {
+  if (season === 'tet' || month === 2 || month === 3) return 'petals';
+  if (month === 10 || month === 11) return 'leaves';
+  return null;
+}
+
+/** Diều bay buổi chiều mùa hè (tháng 4 – 9), từ 15:30 đến lúc trời nhá nhem. */
+export function kitesUp(hour: number, month: number): boolean {
+  return month >= 4 && month <= 9 && hour >= 15.5 && hour < 18.6;
+}
+
+/** Đèn trời thả vào những đêm Tết và Trung Thu. */
+export const lanternsUp = (season: Season | null): boolean => season === 'tet' || season === 'trungthu';
+
+/** Đom đóm ở quê và bên hồ, những đêm ấm (tháng 4 – 10). */
+export const firefliesOut = (month: number): boolean => month >= 4 && month <= 10;

@@ -139,16 +139,16 @@ body {
 @media (hover: none) {
   .btn:hover:not(:disabled) {
     transform: none;
-    box-shadow: 0 4px 0 rgba(43, 45, 66, 0.9);
+    box-shadow: 0 4px 0 var(--shadow);
   }
 
   .btn:active:not(:disabled) {
     transform: translateY(3px);
-    box-shadow: 0 1px 0 rgba(43, 45, 66, 0.9);
+    box-shadow: 0 1px 0 var(--shadow);
   }
 
   .chip:hover:not(:disabled) {
-    background: #f1eee2;
+    background: var(--chip);
   }
 
   .chip.chip-on:hover:not(:disabled) {
@@ -175,7 +175,7 @@ body {
   .card {
     border-width: 2.5px;
     border-radius: 14px;
-    box-shadow: 0 3px 0 rgba(43, 45, 66, 0.9);
+    box-shadow: 0 3px 0 var(--shadow);
     padding: 6px 10px;
   }
 
@@ -237,17 +237,17 @@ body {
     line-height: 1;
     border-width: 2.5px;
     border-radius: 13px;
-    box-shadow: 0 3px 0 rgba(43, 45, 66, 0.9);
+    box-shadow: 0 3px 0 var(--shadow);
   }
 
   .btn:hover:not(:disabled) {
     transform: none;
-    box-shadow: 0 3px 0 rgba(43, 45, 66, 0.9);
+    box-shadow: 0 3px 0 var(--shadow);
   }
 
   .btn:active:not(:disabled) {
     transform: translateY(2px);
-    box-shadow: 0 1px 0 rgba(43, 45, 66, 0.9);
+    box-shadow: 0 1px 0 var(--shadow);
   }
 
   /* Thẻ trạng thái: hai dòng ngắn, cắt bằng dấu ba chấm. */
@@ -374,7 +374,7 @@ body {
   }
 
   .timeline-bar {
-    height: 22px;
+    height: 26px;
     border-width: 2px;
     border-radius: 8px;
   }
@@ -666,7 +666,7 @@ body {
   width: min(360px, 100%);
   padding: 14px 18px;
   font-family: 'Baloo 2', system-ui, sans-serif;
-  color: var(--ink);
+  color: var(--text);
 }
 
 .help-title {

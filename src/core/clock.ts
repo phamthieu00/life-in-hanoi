@@ -14,6 +14,12 @@ interface AppState {
   sound: boolean;
   hudHidden: boolean;
   helpOpen: boolean;
+  /** Bảng lịch trong ngày đang mở. */
+  planOpen: boolean;
+  /** Chế độ điện ảnh: ẩn giao diện, máy quay lượn chậm quanh cảnh. */
+  cinema: boolean;
+  /** Bưu thiếp vừa chụp (địa chỉ blob của ảnh và tên file gợi ý), null khi không mở. */
+  photo: { url: string; name: string } | null;
   setSpeed: (speed: number) => void;
   jumpTo: (ms: number) => void;
   goLive: () => void;
@@ -23,6 +29,9 @@ interface AppState {
   setSound: (on: boolean) => void;
   setHudHidden: (on: boolean) => void;
   setHelpOpen: (on: boolean) => void;
+  setPlanOpen: (on: boolean) => void;
+  setCinema: (on: boolean) => void;
+  setPhoto: (photo: { url: string; name: string } | null) => void;
 }
 
 function savedSound(): boolean {
@@ -57,6 +66,9 @@ export const useApp = create<AppState>((set, get) => ({
   sound: savedSound(),
   hudHidden: false,
   helpOpen: false,
+  planOpen: false,
+  cinema: false,
+  photo: null,
   setSpeed: (speed) => set({ anchorSim: simNow(), anchorReal: Date.now(), speed }),
   jumpTo: (ms) => set({ anchorSim: ms, anchorReal: Date.now(), speed: get().speed }),
   goLive: () => {
@@ -71,7 +83,7 @@ export const useApp = create<AppState>((set, get) => ({
     }
     set({ weekend });
   },
-  setOverview: (overview) => set({ overview }),
+  setOverview: (overview) => set(overview ? { overview, cinema: false } : { overview }),
   setTermOpen: (termOpen) => set({ termOpen }),
   setSound: (sound) => {
     try {
@@ -83,6 +95,14 @@ export const useApp = create<AppState>((set, get) => ({
   },
   setHudHidden: (hudHidden) => set({ hudHidden }),
   setHelpOpen: (helpOpen) => set({ helpOpen }),
+  setPlanOpen: (planOpen) => set({ planOpen }),
+  // Điện ảnh là góc máy của cảnh chính, nên rời bản đồ toàn cảnh khi bật.
+  setCinema: (cinema) => set(cinema ? { cinema, overview: false, planOpen: false } : { cinema }),
+  setPhoto: (photo) => {
+    const old = get().photo;
+    if (old && old.url !== photo?.url) URL.revokeObjectURL(old.url);
+    set({ photo });
+  },
 }));
 
 /** Thời điểm mô phỏng hiện tại (ms epoch). */

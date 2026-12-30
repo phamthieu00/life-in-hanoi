@@ -3,6 +3,14 @@
   --paper: #fffdf7;
   --soft: #6b6f85;
   --accent: #ff6b6b;
+  /* Màu của các thẻ HUD; đổi sang tông tối khi trời tối (xem ui/polish.css). Bong bóng trong cảnh luôn dùng --ink. */
+  --text: #2b2d42;
+  --line: #2b2d42;
+  --shadow: rgba(43, 45, 66, 0.9);
+  --chip: #f1eee2;
+  --chip-hover: #fff3c4;
+  --track: #e9e6da;
+  --alert: #ffd9d6;
   font-family: 'Baloo 2', system-ui, sans-serif;
   color: var(--ink);
 }
@@ -60,9 +68,10 @@ canvas {
 
 .card {
   background: var(--paper);
-  border: 3px solid var(--ink);
+  border: 3px solid var(--line);
   border-radius: 18px;
-  box-shadow: 0 5px 0 rgba(43, 45, 66, 0.9);
+  box-shadow: 0 5px 0 var(--shadow);
+  color: var(--text);
   padding: 10px 14px;
 }
 
@@ -106,7 +115,8 @@ canvas {
   font-size: 12.5px;
   padding: 1px 9px;
   border-radius: 999px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--line);
+  color: var(--ink);
   white-space: nowrap;
 }
 
@@ -130,11 +140,11 @@ canvas {
   font: inherit;
   font-size: 16px;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--text);
   background: var(--paper);
-  border: 3px solid var(--ink);
+  border: 3px solid var(--line);
   border-radius: 14px;
-  box-shadow: 0 4px 0 rgba(43, 45, 66, 0.9);
+  box-shadow: 0 4px 0 var(--shadow);
   padding: 6px 14px;
   cursor: pointer;
   transition: transform 0.08s, box-shadow 0.08s;
@@ -142,12 +152,12 @@ canvas {
 
 .btn:hover:not(:disabled) {
   transform: translateY(-1px);
-  box-shadow: 0 5px 0 rgba(43, 45, 66, 0.9);
+  box-shadow: 0 5px 0 var(--shadow);
 }
 
 .btn:active:not(:disabled) {
   transform: translateY(3px);
-  box-shadow: 0 1px 0 rgba(43, 45, 66, 0.9);
+  box-shadow: 0 1px 0 var(--shadow);
 }
 
 .btn:disabled {
@@ -157,6 +167,7 @@ canvas {
 
 .btn-on {
   background: #ffe29a;
+  color: var(--ink);
 }
 
 .bottom {
@@ -183,7 +194,7 @@ canvas {
   align-items: center;
   gap: 12px;
   max-width: min(640px, 100%);
-  border-color: var(--ink) !important;
+  border-color: var(--line) !important;
 }
 
 .status-alert {
@@ -192,7 +203,7 @@ canvas {
 
 @keyframes alert {
   50% {
-    background: #ffd9d6;
+    background: var(--alert);
   }
 }
 
@@ -201,7 +212,8 @@ canvas {
   width: 58px;
   height: 58px;
   border-radius: 16px;
-  border: 3px solid var(--ink);
+  border: 3px solid var(--line);
+  position: relative;
   display: grid;
   place-items: center;
   font-size: 32px;
@@ -247,9 +259,9 @@ canvas {
   flex: 1;
   min-width: 180px;
   height: 10px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--line);
   border-radius: 999px;
-  background: #e9e6da;
+  background: var(--track);
 }
 
 .ride-fill {
@@ -302,24 +314,26 @@ canvas {
   font: inherit;
   font-size: 14px;
   font-weight: 700;
-  color: var(--ink);
-  background: #f1eee2;
-  border: 2px solid var(--ink);
+  color: var(--text);
+  background: var(--chip);
+  border: 2px solid var(--line);
   border-radius: 999px;
   padding: 1px 11px;
   cursor: pointer;
 }
 
 .chip:hover:not(:disabled) {
-  background: #fff3c4;
+  background: var(--chip-hover);
 }
 
 .chip-on {
   background: #ffd166;
+  color: var(--ink);
 }
 
 .chip-live {
   background: #c8f7c5;
+  color: var(--ink);
 }
 
 .chip:disabled {
@@ -342,17 +356,17 @@ canvas {
 
 .timeline-bar {
   position: relative;
-  height: 26px;
-  border: 2.5px solid var(--ink);
+  height: 32px;
+  border: 2.5px solid var(--line);
   border-radius: 10px;
   overflow: hidden;
   cursor: pointer;
-  background: #e9e6da;
+  background: var(--track);
 }
 
 .timeline-seg {
   position: absolute;
-  top: 0;
+  top: 7px;
   bottom: 0;
   display: grid;
   place-items: center;

@@ -3,8 +3,9 @@ import { toggleSound } from '../audio/sound';
 import { simNow, useApp } from '../core/clock';
 import { resolve, type WeekendMode } from '../core/schedule';
 import { stage } from '../core/stage';
+import { takePhoto } from './photo';
 
-export type Action = 'prev' | 'next' | 'now' | 'map' | 'term' | 'sound' | 'hide' | 'help' | 'close' | { speed: number };
+export type Action = 'prev' | 'next' | 'now' | 'map' | 'term' | 'sound' | 'hide' | 'help' | 'plan' | 'photo' | 'cinema' | 'close' | { speed: number };
 
 export interface KeyInput {
   key: string;
@@ -24,6 +25,9 @@ const KEYS: Record<string, Action> = {
   t: 'term',
   s: 'sound',
   h: 'hide',
+  l: 'plan',
+  p: 'photo',
+  c: 'cinema',
   '?': 'help',
   escape: 'close',
 };
@@ -35,6 +39,9 @@ export const HELP: [keys: string, what: string][] = [
   ['N', 'Về bây giờ'],
   ['M', 'Bản đồ toàn cảnh'],
   ['T', 'Terminal'],
+  ['L', 'Lịch hôm nay'],
+  ['P', 'Chụp bưu thiếp'],
+  ['C', 'Chế độ điện ảnh'],
   ['S', 'Âm thanh'],
   ['H', 'Ẩn / hiện giao diện'],
   ['?', 'Bảng này'],
@@ -77,7 +84,16 @@ export function run(a: Action): void {
   else if (a === 'sound') toggleSound();
   else if (a === 'hide') app.setHudHidden(!app.hudHidden);
   else if (a === 'help') app.setHelpOpen(!app.helpOpen);
-  else app.setHelpOpen(false);
+  else if (a === 'plan') app.setPlanOpen(!app.planOpen);
+  else if (a === 'photo') void takePhoto();
+  else if (a === 'cinema') app.setCinema(!app.cinema);
+  else {
+    // Esc đóng lần lượt từ lớp trên cùng xuống.
+    if (app.photo) app.setPhoto(null);
+    else if (app.helpOpen) app.setHelpOpen(false);
+    else if (app.planOpen) app.setPlanOpen(false);
+    else app.setCinema(false);
+  }
 }
 
 /** Lúc cửa sổ Terminal đang mở chỉ nhận vài phím, để cảnh phía sau không nhảy lung tung. */
