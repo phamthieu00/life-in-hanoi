@@ -4,12 +4,16 @@ import { ACT_META } from '../config/schedule';
 import { skyStrip } from '../core/almanac';
 import { isLive, simNow, useApp } from '../core/clock';
 import { env, sunTimes } from '../core/env';
+import { solarToLunar } from '../core/holidays';
+import { canChi } from '../core/lunar';
 import { clamp } from '../core/rng';
 import { resolve, type Resolved, type WeekendMode } from '../core/schedule';
 import { stage } from '../core/stage';
 import { DAY_S, fmtClock, fmtDate, fmtDuration, startOfHanoiDay } from '../core/time';
 import { terms } from '../terminal/engine';
+import { STAMPS } from '../core/stamps';
 import { whereLabel } from './labels';
+import { Phone } from './Phone';
 import { takePhoto } from './photo';
 import { SPEEDS } from './shortcuts';
 import { hudInsets } from './viewport';
@@ -116,7 +120,9 @@ export function Hud() {
   const overview = useApp((s) => s.overview);
   const hidden = useApp((s) => s.hudHidden || s.cinema);
   const planOpen = useApp((s) => s.planOpen);
-  const { setSpeed, goLive, setWeekend, setOverview, setTermOpen, setHelpOpen, setPlanOpen, setCinema } = useApp.getState();
+  const stampsOpen = useApp((s) => s.stampsOpen);
+  const stampCount = useApp((s) => Object.keys(s.stamps).length);
+  const { setSpeed, goLive, setWeekend, setOverview, setTermOpen, setHelpOpen, setPlanOpen, setCinema, setStampsOpen, startLapse } = useApp.getState();
   /** Giao diện tối khi trời tối. Hai ngưỡng khác nhau để không nhấp nháy lúc chạng vạng. */
   const [night, setNight] = useState(false);
   /** Vài giây đầu: các thẻ trượt vào sau màn hình chào. Gỡ lớp này đi để lần hiện lại sau (phím H) không chạy lại. */
@@ -182,6 +188,7 @@ export function Hud() {
   const fixed = terms.office.stats.fixed + terms.home.stats.fixed + terms.cafe.stats.fixed;
   const restarts = terms.office.stats.restarts + terms.home.stats.restarts + terms.cafe.stats.restarts;
   const commands = terms.office.stats.commands + terms.home.stats.commands + terms.cafe.stats.commands;
+  const lunar = useMemo(() => solarToLunar(r.time.dayIndex), [r.time.dayIndex]);
 
   return (
     <div className={`hud ${hidden ? 'hud-hidden' : ''} ${entering ? 'hud-enter' : ''}`} ref={root}>
@@ -191,6 +198,11 @@ export function Hud() {
           <small>:{String(r.time.second).padStart(2, '0')}</small>
         </div>
         <div className="clock-date">{fmtDate(r.time)}</div>
+        <div className="clock-lunar" title="Ngày âm lịch">
+          Âm lịch {lunar.day}/{lunar.month}
+          {lunar.leap ? ' nhuận' : ''}
+          <span className="wide-only"> · năm {canChi(lunar.year)}</span>
+        </div>
         {r.holiday && (
           <div className="clock-holiday">
             🎉 {r.holiday}
@@ -220,6 +232,7 @@ export function Hud() {
             </span>
           )}
         </div>
+        <Phone r={r} />
       </div>
 
       <div className="top-right">
@@ -241,6 +254,9 @@ export function Hud() {
         </button>
         <button className="btn btn-icon btn-extra" onClick={() => setCinema(true)} title="Chế độ điện ảnh (C)" aria-label="Chế độ điện ảnh">
           🎥
+        </button>
+        <button className={`btn btn-icon btn-extra btn-stamps ${stampsOpen ? 'btn-on' : ''}`} onClick={() => setStampsOpen(!stampsOpen)} title="Sổ tem (B)" aria-label={`Sổ tem, đã có ${stampCount} trên ${STAMPS.length}`} aria-pressed={stampsOpen}>
+          📒{stampCount > 0 && <span className="btn-count">{stampCount}</span>}
         </button>
         <SoundToggle />
         {/* Chỉ hiện ở nơi có bàn phím (xem .btn-help). */}
@@ -328,6 +344,12 @@ export function Hud() {
               </button>
               <button className="chip" onClick={() => (setPanel(false), setCinema(true))}>
                 🎥 Điện ảnh
+              </button>
+              <button className="chip" onClick={() => (setPanel(false), startLapse())}>
+                ⏩ Cả ngày
+              </button>
+              <button className="chip" onClick={() => (setPanel(false), setStampsOpen(true))}>
+                📒 Sổ tem {stampCount}/{STAMPS.length}
               </button>
             </div>
             <div className="stats">

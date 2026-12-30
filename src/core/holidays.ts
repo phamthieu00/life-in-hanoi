@@ -85,6 +85,48 @@ export function lunarToSolar(day: number, month: number, year: number): number {
   return newMoon(k + off) + day - 1 - JD_EPOCH;
 }
 
+export interface LunarDate {
+  day: number;
+  /** 1 – 12 */
+  month: number;
+  /** Năm âm lịch (đổi vào mùng 1 Tết, không phải 1/1). */
+  year: number;
+  /** Tháng nhuận. */
+  leap: boolean;
+}
+
+/** Chỉ số ngày dương lịch → ngày âm lịch. Phép ngược của `lunarToSolar`. */
+export function solarToLunar(dayIndex: number): LunarDate {
+  const jd = dayIndex + JD_EPOCH;
+  const solarYear = new Date(dayIndex * DAY_MS).getUTCFullYear();
+  const k = Math.floor((jd - 2415021.076998695) / 29.530588853);
+  let monthStart = newMoon(k + 1);
+  if (monthStart > jd) monthStart = newMoon(k);
+  let a11 = month11(solarYear);
+  let b11 = a11;
+  let year: number;
+  if (a11 >= monthStart) {
+    year = solarYear;
+    a11 = month11(solarYear - 1);
+  } else {
+    year = solarYear + 1;
+    b11 = month11(solarYear + 1);
+  }
+  const diff = Math.floor((monthStart - a11) / 29);
+  let leap = false;
+  let month = diff + 11;
+  if (b11 - a11 > 365) {
+    const leapOff = leapOffset(a11);
+    if (diff >= leapOff) {
+      month = diff + 10;
+      leap = diff === leapOff;
+    }
+  }
+  if (month > 12) month -= 12;
+  if (month >= 11 && diff < 4) year -= 1;
+  return { day: jd - monthStart + 1, month, year, leap };
+}
+
 /** Quốc khánh nghỉ thêm một ngày liền kề: chọn ngày giúp nối liền với cuối tuần. */
 function nationalDayPair(y: number): number {
   const sep2 = index(y, 9, 2);

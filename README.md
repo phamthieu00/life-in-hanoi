@@ -38,6 +38,10 @@ lông, dạo phố đi bộ Hồ Gươm hay ra quán bia với bạn; Tết thì
     <td width="50%"><img src="docs/screenshots/lich.jpg" alt="Bảng lịch hôm nay mở ở bên phải, liệt kê từng hoạt động kèm giờ" /><br />Lịch hôm nay, bấm để nhảy tới</td>
     <td width="50%"><img src="docs/screenshots/buu-thiep.jpg" alt="Tấm bưu thiếp chụp căn phòng đêm Trung Thu, có tem và dấu bưu điện Hà Nội" /><br />Chụp bưu thiếp gửi bạn bè</td>
   </tr>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/tin-nhan.jpg" alt="Thông báo tin nhắn của mẹ hiện dưới thẻ đồng hồ lúc nhân vật đang nấu bữa sáng, kèm thông báo vừa nhận tem Sương sớm" /><br />Mẹ nhắn hỏi thăm buổi sáng</td>
+    <td width="50%"><img src="docs/screenshots/so-tem.jpg" alt="Sổ tem với 13 trên 24 con tem viền răng cưa đã sưu tầm" /><br />Sổ tem những khoảnh khắc đã bắt gặp</td>
+  </tr>
 </table>
 
 ## Chạy
@@ -60,6 +64,8 @@ pnpm build      # kiểm tra kiểu + build ra thư mục dist/
 | Những thứ đổi theo ngày: bài tập, món ăn, cơm hộp hay ăn ngoài, buổi tối, tăng ca | `src/config/routine.ts` |
 | Lệnh gõ trong terminal và các sự cố | `src/terminal/scripts.ts` |
 | Câu trả lời khi bấm vào nhân vật | `src/core/reactions.ts` |
+| Người nhắn tin (mẹ, sếp, bạn…) và nội dung tin nhắn | `CONTACTS` và các danh sách câu trong `src/core/messages.ts` |
+| Các con tem và điều kiện nhận | `STAMPS` trong `src/core/stamps.ts` |
 | Câu thoại, dáng và chỗ đứng theo từng hoạt động | `src/director/script.ts` |
 
 Các khu có thể chọn (khoá `home`, `office`, `cafe` trong `me.ts`): `cau_giay`, `ba_dinh`, `dong_da`,
@@ -84,20 +90,30 @@ Trên giao diện: bấm hoặc giữ và kéo trên thanh thời gian để tua
 và hoạt động ở đó), nút tốc độ để tua, "Bây giờ" để về giờ thật, "Toàn cảnh" để xem bản đồ, "Terminal"
 để phóng to màn hình (có nút gây sự cố cho vui). Kéo chuột để xoay camera, cuộn để phóng to thu nhỏ.
 Trên điện thoại: kéo một ngón để xoay, chụm hai ngón để phóng to thu nhỏ, nút ⚙️ mở bảng tốc độ, lựa
-chọn ngày nghỉ và ba tính năng dưới đây.
+chọn ngày nghỉ và các tính năng dưới đây.
 
 - 📋 **Lịch hôm nay**: danh sách hoạt động trong ngày kèm giờ, giờ mặt trời mọc / lặn và tuần trăng. Bấm
   một dòng để nhảy tới, mũi tên để sang ngày trước / sau, bấm vào ngày để chọn ngày bất kỳ.
 - 📸 **Bưu thiếp**: chụp cảnh hiện tại (không kèm giao diện) thành tấm thiếp có giờ, hoạt động, tem và dấu
   bưu điện; tải về dạng PNG hoặc chia sẻ thẳng từ điện thoại. Ảnh ghép ngay trên trình duyệt, không gửi đi đâu.
 - 🎥 **Điện ảnh**: ẩn giao diện, thêm hai dải đen và dòng chú thích, máy quay tự lượn chậm quanh cảnh.
+- ⏩ **Tua cả ngày**: xem trọn một ngày, từ lúc thức dậy tới lúc đi ngủ, trong chừng hai phút ở chế độ điện ảnh
+  rồi tự quay về đúng chỗ cũ. Bấm trong bảng lịch, trong chế độ điện ảnh, hoặc phím `D`.
+- 📒 **Sổ tem**: 24 con tem cho những khoảnh khắc đã bắt gặp (chờ đèn đỏ, cơn giông, đêm rằm, pháo hoa, mùng
+  một Tết…). Bắt gặp chừng hai giây là được tem; tem chưa có thì kèm gợi ý để dùng thanh thời gian đi săn. Sổ
+  lưu ngay trên trình duyệt.
+- 💬 **Tin nhắn**: điện thoại của nhân vật nhận tin trong ngày, khớp với lịch hôm đó: mẹ hỏi ăn cơm chưa, sếp
+  nhờ ở lại, bạn rủ đi bia trước giờ ra quán, shipper gọi, lương về mùng 5. Tin mới hiện dưới thẻ đồng hồ,
+  cả ngày nằm trong thẻ "Tin nhắn" của bảng lịch.
+- 🗓️ **Âm lịch**: thẻ đồng hồ có ngày âm và năm can chi; bảng lịch đếm ngược tới dịp lễ gần nhất và tới Tết, có
+  nút 🔗 chép liên kết mở lại đúng khoảnh khắc đang xem.
 
 Bấm vào đồ vật và người trong cảnh thì có phản ứng: nhân vật vẫy tay trả lời, mèo kêu, đèn bật tắt,
 xe bấm còi, màn hình mở terminal.
 
 Phím tắt: `←` `→` hoạt động trước / sau, `1`–`4` tốc độ, `N` bây giờ, `M` bản đồ, `T` terminal,
-`L` lịch hôm nay, `P` chụp bưu thiếp, `C` điện ảnh, `S` âm thanh, `H` ẩn giao diện, `?` bảng trợ giúp,
-`Esc` đóng lớp đang mở.
+`L` lịch hôm nay, `P` chụp bưu thiếp, `C` điện ảnh, `D` tua cả ngày, `B` sổ tem, `S` âm thanh, `H` ẩn giao
+diện, `?` bảng trợ giúp, `Esc` đóng lớp đang mở.
 
 Bấm nút 🔇 ở góc trên bên phải để bật âm thanh nền: tiếng xe cộ và còi ngoài phố, tiếng máy xe khi đi
 đường, tiếng mưa, tiếng gõ phím, chuông báo khi có sự cố, tiếng rì rầm ở quán cà phê, tiếng dế ban
@@ -126,6 +142,10 @@ chọn cho lần sau.
   bóng bay lạc, diều chiều hè (tháng 4–9), đom đóm ở quê và bên hồ đêm ấm (tháng 4–10), cánh đào rơi dịp
   Tết và tháng 2–3, lá vàng tháng 10–11, đèn trời đêm Tết và Trung Thu. Máy bật "giảm chuyển động" thì
   không có sao băng và các thẻ không trượt vào lúc mở trang.
+- Lúc ngủ nhân vật nằm mơ: bong bóng giấc mơ lấy từ những việc của ngày vừa qua (mơ thấy bug sau ngày đi làm,
+  bát phở, quả cầu lông…), xem `src/core/dreams.ts`.
+- Ngày âm lịch tính bằng thuật toán của Hồ Ngọc Đức (`solarToLunar` trong `src/core/holidays.ts`), có cả tháng
+  nhuận.
 - Pháo hoa bắn 15 phút: lúc 00:00 ngày 1/1 và mùng 1 Tết, lúc 21:00 các ngày 30/4, 2/9 và 10/10.
 
 ## Triển khai

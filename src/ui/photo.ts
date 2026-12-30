@@ -30,4 +30,5 @@ export async function takePhoto(): Promise<void> {
   const blob = await new Promise<Blob | null>((done) => card.toBlob(done, 'image/png'));
   if (!blob) return;
   app.setPhoto({ url: URL.createObjectURL(blob), name: `ha-noi-${t.year}-${pad(t.month)}-${pad(t.day)}-${pad(t.hour)}${pad(t.minute)}.png` });
+  app.award('buu-thiep');
 }

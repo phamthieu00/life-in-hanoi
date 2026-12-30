@@ -11,10 +11,11 @@ import type { Scene, Spot } from '../config/schedule';
 import { isLive, simNow, useApp } from '../core/clock';
 import { env, setFlash, updateEnv } from '../core/env';
 import { fireClock, glowAt } from '../core/fireworks';
+import { dreamAt, dreamsOf } from '../core/dreams';
 import { tripOf } from '../core/que';
 import { SAY_S, heroReply, heroSay, reactions, realNow } from '../core/reactions';
 import { hash2 } from '../core/rng';
-import { resolve, type Resolved } from '../core/schedule';
+import { planDay, resolve, type Resolved } from '../core/schedule';
 import { activeSeason, fireworksAt } from '../core/season';
 import { stage } from '../core/stage';
 import { weatherAt } from '../core/weather';
@@ -140,12 +141,35 @@ const MAP_SCALE = 3;
 
 function Bubble() {
   const [text, setText] = useState('');
+  const [dream, setDream] = useState(false);
   useEffect(() => {
-    const id = window.setInterval(() => setText(stage.bubble), 80);
+    const id = window.setInterval(() => {
+      setText(stage.bubble);
+      setDream(stage.dream);
+    }, 80);
     return () => window.clearInterval(id);
   }, []);
   if (!text) return null;
+  // Giấc mơ: đám mây suy nghĩ, mỗi giấc hiện lại từ đầu.
+  if (dream) return <div className="bubble bubble-emoji bubble-dream" key={text}>{text}</div>;
   return <div className={`bubble ${text.length <= 3 ? 'bubble-emoji' : ''}`}>{text}</div>;
+}
+
+/** Mỗi nhịp ngủ dài chừng này giây: nửa đầu chỉ 💤, nửa sau mơ một giấc. */
+const DREAM_EVERY = 8;
+const DREAM_FROM = 3.4;
+
+let dreamKey = '';
+let dreamList: string[] = [];
+/** Các giấc mơ của đêm nay, suy ra từ ngày vừa qua: ngủ sau nửa đêm thì mơ về hôm qua. */
+function dreamsFor(r: Resolved, mode: Parameters<typeof planDay>[1]): string[] {
+  const day = r.time.secOfDay < 12 * 3600 ? r.time.dayIndex - 1 : r.time.dayIndex;
+  const key = `${day}|${mode}`;
+  if (key !== dreamKey) {
+    dreamKey = key;
+    dreamList = dreamsOf(planDay(day, mode));
+  }
+  return dreamList;
 }
 
 const pt = { x: 0, z: 0, dx: 0, dz: 1 };
@@ -419,13 +443,18 @@ export function Director() {
     if (term?.mood === 'panic') stage.bubble = term.bubble;
     else if (term?.mood === 'cheer') stage.bubble = '🎉 Lại xanh rồi!';
     else if (reply) stage.bubble = reply;
-    else if (stage.flags.asleep) stage.bubble = '💤';
-    else {
+    else if (stage.flags.asleep) {
+      const slot = Math.floor(t / DREAM_EVERY);
+      const dreaming = t - slot * DREAM_EVERY > DREAM_FROM;
+      stage.bubble = dreaming ? dreamAt(dreamsFor(r, app.weekend), r.time.dayIndex, slot) : '💤';
+      stage.dream = dreaming;
+    } else {
       const slot = Math.floor(t / 13);
       const bubbles = term?.editor && beat.pose === 'type' ? term.editor.bubbles : beat.bubbles;
       const show = t - slot * 13 < 5.5 && bubbles.length > 0 && beat.scene === now;
       stage.bubble = show ? bubbles[Math.floor(hash2(slot, 5) * bubbles.length)] : '';
     }
+    if (!stage.flags.asleep || reply) stage.dream = false;
     const spotNow = SPOTS[now][stage.heroSpot];
     const lift = now === 'city' || now === 'road' ? 2.45 : SEATED.has(heroCtl.pose) ? heroCtl.seat + 1.55 : 2.35;
     if (spotNow?.bubble) bubble.current!.position.set(g.position.x + spotNow.bubble[0], g.position.y + spotNow.bubble[1], g.position.z + spotNow.bubble[2]);

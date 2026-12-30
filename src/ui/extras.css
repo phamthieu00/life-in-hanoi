@@ -1,0 +1,681 @@
+/*
+ * Các tính năng thêm sau, nạp cuối cùng (từ App.tsx): âm lịch trên thẻ đồng hồ, thông báo tin nhắn,
+ * hộp tin trong bảng lịch, tua cả ngày, sổ tem và bong bóng giấc mơ.
+ */
+
+[hidden] {
+  display: none !important;
+}
+
+/* ---------- Âm lịch trên thẻ đồng hồ ---------- */
+
+.clock-lunar {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+/* ---------- Thông báo tin nhắn, treo dưới thẻ đồng hồ ---------- */
+
+.phone {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: -3px;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  width: 292px;
+  padding: 7px 11px 8px 8px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  background: var(--paper);
+  border: 2.5px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 4px 0 var(--shadow);
+  cursor: pointer;
+  animation:
+    phone-in 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both,
+    phone-buzz 0.5s 0.45s ease-in-out;
+}
+
+.phone:hover {
+  background: var(--chip-hover);
+}
+
+@keyframes phone-in {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.92);
+  }
+}
+
+@keyframes phone-buzz {
+  20%,
+  60% {
+    transform: translateX(-2.5px) rotate(-0.6deg);
+  }
+  40%,
+  80% {
+    transform: translateX(2.5px) rotate(0.6deg);
+  }
+}
+
+.phone-avatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  line-height: 1;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+}
+
+.phone-text,
+.inbox-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.phone-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.phone-head b {
+  font-size: 14.5px;
+}
+
+.phone-head small {
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.phone-body {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* ---------- Bảng lịch: công cụ, dịp sắp tới, thẻ tin nhắn ---------- */
+
+.plan-tools {
+  display: flex;
+  gap: 6px;
+}
+
+.plan-soon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 12px;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.plan-soon-today {
+  color: #d62828;
+}
+
+:root[data-theme='night'] .plan-soon-today {
+  color: #ff9a9a;
+}
+
+.plan-tabs {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.plan-lapse {
+  margin-left: auto;
+}
+
+.inbox-empty {
+  padding: 18px 8px;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: var(--soft);
+  text-align: center;
+}
+
+.inbox-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 8px;
+  border-radius: 14px;
+}
+
+.inbox-item:first-child {
+  background: var(--chip);
+}
+
+.inbox-body {
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Tua cả ngày (trong chế độ điện ảnh) ---------- */
+
+.cinema-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.cinema-ff {
+  color: #ffd166;
+  font-weight: 700;
+}
+
+.cinema-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.cinema-progress span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ffb703, #ffd166);
+  transition: width 0.12s linear;
+}
+
+/* ---------- Con tem ---------- */
+
+.stamp {
+  --sw: 80px;
+  --sh: 100px;
+  --sp: 7px;
+  display: block;
+  width: var(--sw);
+  height: var(--sh);
+  filter: drop-shadow(0 2px 0 rgba(20, 18, 40, 0.38)) drop-shadow(0 0 1px rgba(20, 18, 40, 0.5));
+}
+
+.stamp-paper {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: var(--sp);
+  background: #fffdf7;
+  /* Viền răng cưa: lưới lỗ tròn 10px đặt đúng trên mép, phần giữa phủ kín. Cạnh tem phải là bội của 10px. */
+  -webkit-mask:
+    radial-gradient(circle 3.1px at 5px 5px, #0000 96%, #000) -5px -5px / 10px 10px,
+    linear-gradient(#000 0 0) center / calc(100% - 9px) calc(100% - 9px) no-repeat;
+  mask:
+    radial-gradient(circle 3.1px at 5px 5px, #0000 96%, #000) -5px -5px / 10px 10px,
+    linear-gradient(#000 0 0) center / calc(100% - 9px) calc(100% - 9px) no-repeat;
+}
+
+.stamp-in {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border: 1.5px solid rgba(43, 45, 66, 0.55);
+  border-radius: 3px;
+  background: #d9d6cc;
+  overflow: hidden;
+}
+
+/* Vệt sáng chéo cho con tem đỡ phẳng. */
+.stamp-in::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 48%, rgba(0, 0, 0, 0.1));
+}
+
+.stamp-emoji {
+  position: relative;
+  margin-bottom: 12px;
+  font-size: 34px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 0 rgba(43, 45, 66, 0.35));
+}
+
+.stamp-mark {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  line-height: 1;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: 0 1px 0 rgba(43, 45, 66, 0.55);
+}
+
+.stamp-locked .stamp-paper {
+  background: #efece2;
+}
+
+.stamp-locked .stamp-emoji {
+  filter: brightness(0) opacity(0.2);
+}
+
+.stamp-locked .stamp-mark {
+  color: rgba(43, 45, 66, 0.3);
+  text-shadow: none;
+}
+
+.stamp-small {
+  --sw: 40px;
+  --sh: 50px;
+  --sp: 5px;
+}
+
+.stamp-small .stamp-emoji {
+  margin: 0;
+  font-size: 19px;
+}
+
+/* ---------- Thông báo tem mới ---------- */
+
+.stamp-toast {
+  position: fixed;
+  z-index: 95;
+  top: calc(var(--edge-t) + 108px);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 18px 6px 8px;
+  font-family: 'Baloo 2', system-ui, sans-serif;
+  color: var(--ink);
+  text-align: left;
+  background: #fff8d6;
+  border: 2.5px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 0 4px 0 rgba(43, 45, 66, 0.85);
+  cursor: pointer;
+  transform: translateX(-50%);
+  animation: stamp-toast-in 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+
+.stamp-toast .stamp {
+  animation: stamp-thud 0.5s 0.25s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+.stamp-toast-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.stamp-toast-text small {
+  font-size: 12.5px;
+  font-weight: 500;
+  opacity: 0.7;
+}
+
+.stamp-toast-text b {
+  font-size: 18px;
+}
+
+@keyframes stamp-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -16px) scale(0.9);
+  }
+}
+
+@keyframes stamp-thud {
+  from {
+    opacity: 0;
+    transform: scale(2.2) rotate(-14deg);
+  }
+  to {
+    transform: rotate(-5deg);
+  }
+}
+
+/* ---------- Sổ tem ---------- */
+
+.btn-stamps {
+  position: relative;
+}
+
+.btn-count {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  min-width: 21px;
+  padding: 0 5px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 17px;
+  color: var(--ink);
+  text-align: center;
+  background: #ffd166;
+  border: 2px solid var(--line);
+  border-radius: 999px;
+}
+
+.album-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: grid;
+  place-items: center;
+  padding: var(--edge-t) var(--edge-r) var(--edge-b) var(--edge-l);
+  background: rgba(20, 18, 32, 0.45);
+}
+
+.album {
+  display: flex;
+  flex-direction: column;
+  width: min(604px, 100%);
+  /* Tính theo chiều cao màn hình: phần trăm của ô lưới tự co giãn thì không giới hạn được gì. */
+  max-height: calc(100vh - var(--edge-t) - var(--edge-b));
+  max-height: calc(100dvh - var(--edge-t) - var(--edge-b));
+  padding: 14px 16px 12px;
+  font-family: 'Baloo 2', system-ui, sans-serif;
+  /* Trang sổ có đường kẻ chấm mờ. */
+  background-image: radial-gradient(circle, rgba(128, 128, 150, 0.16) 1px, transparent 1.4px);
+  background-size: 14px 14px;
+  animation: album-in 0.3s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+
+@keyframes album-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+}
+
+.album-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.album-title small {
+  margin-left: 4px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.album-bar {
+  flex: none;
+  height: 8px;
+  margin-top: 8px;
+  background: var(--track);
+  border: 2px solid var(--line);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.album-bar span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ffb703, #ff6b6b);
+  transition: width 0.4s;
+}
+
+.album-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 86px);
+  justify-content: center;
+  gap: 8px 10px;
+  margin: 12px -6px 0;
+  padding: 2px 6px 6px;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.album-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 0 2px;
+  font: inherit;
+  color: var(--text);
+  background: none;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.album-cell .stamp {
+  transition: transform 0.15s;
+}
+
+.album-cell:hover .stamp {
+  transform: translateY(-2px) rotate(-2deg);
+}
+
+.album-cell-on {
+  background: var(--chip);
+  border-color: var(--line);
+}
+
+.album-name {
+  max-width: 100%;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.album-cell:has(.stamp-locked) .album-name {
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.album-note {
+  flex: none;
+  min-height: 2.5em;
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--soft);
+}
+
+.album-note b {
+  color: var(--text);
+}
+
+/* ---------- Bong bóng giấc mơ: đám mây suy nghĩ ---------- */
+
+.bubble-dream {
+  border-radius: 999px;
+  padding: 3px 13px;
+  background: #f4f1ff;
+  animation: dream 4.4s ease-in-out both;
+}
+
+/* Thay cái đuôi nhọn bằng hai chấm tròn nhỏ dần. */
+.bubble-dream::after {
+  left: 30%;
+  bottom: -11px;
+  width: 9px;
+  height: 9px;
+  margin: 0;
+  background: #f4f1ff;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  transform: none;
+}
+
+.bubble-dream::before {
+  content: '';
+  position: absolute;
+  left: 20%;
+  bottom: -19px;
+  width: 5px;
+  height: 5px;
+  background: #f4f1ff;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
+@keyframes dream {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.5);
+  }
+  12% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+  88% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.9);
+  }
+}
+
+/* ---------- Màn hình nhỏ ---------- */
+
+@media (max-width: 760px), (max-height: 520px) {
+  .clock-lunar {
+    font-size: 11.5px;
+  }
+
+  .phone {
+    top: calc(100% + 9px);
+    left: -2.5px;
+    width: min(268px, calc(100vw - var(--edge-l) - var(--edge-r)));
+    padding: 5px 9px 6px 6px;
+    border-radius: 14px;
+    box-shadow: 0 3px 0 var(--shadow);
+  }
+
+  .phone-avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 16px;
+  }
+
+  .phone-head b {
+    font-size: 13.5px;
+  }
+
+  .phone-body,
+  .inbox-body {
+    font-size: 13px;
+  }
+
+  /* Nằm dưới thông báo tin nhắn (treo dưới thẻ đồng hồ) để hai thứ cùng hiện lúc mở trang không đè nhau. */
+  .stamp-toast {
+    top: calc(var(--edge-t) + 198px);
+  }
+
+  .stamp-toast-text b {
+    font-size: 16px;
+  }
+
+  .album {
+    padding: 10px 10px 8px;
+  }
+
+  .album-grid {
+    grid-template-columns: repeat(auto-fill, 74px);
+    gap: 6px 6px;
+    margin-top: 10px;
+  }
+
+  .album-cell .stamp:not(.stamp-small) {
+    --sw: 70px;
+    --sh: 90px;
+    --sp: 6px;
+  }
+
+  .album-cell .stamp-emoji {
+    font-size: 29px;
+  }
+
+  .album-name {
+    font-size: 11.5px;
+  }
+
+  .album-note {
+    font-size: 12.5px;
+  }
+
+  .cinema-buttons .cinema-exit {
+    padding: 2px 10px;
+    font-size: 13px;
+  }
+}
+
+/* Màn hình ngang thấp: thẻ đồng hồ nằm trong lưới của HUD. Vẫn phải là mốc định vị để thông báo tin nhắn treo bên dưới. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .clock-card {
+    position: relative;
+  }
+
+  .clock-lunar {
+    grid-area: 3 / 1;
+  }
+
+  .clock-holiday {
+    grid-area: 4 / 1 / 5 / 3;
+  }
+
+  .stamp-toast {
+    top: calc(var(--edge-t) + 76px);
+  }
+}
+
+/* ---------- Giảm chuyển động ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .phone,
+  .stamp-toast,
+  .stamp-toast .stamp,
+  .album,
+  .bubble-dream {
+    animation: none;
+  }
+
+  .album-cell .stamp,
+  .cinema-progress span,
+  .album-bar span {
+    transition: none;
+  }
+}

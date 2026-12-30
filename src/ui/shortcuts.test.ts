@@ -12,6 +12,8 @@ describe('phím tắt', () => {
     expect(actionFor({ key: 'm' })).toBe('map');
     expect(actionFor({ key: '3' })).toEqual({ speed: 5 });
     expect(actionFor({ key: '?' })).toBe('help');
+    expect(actionFor({ key: 'b' })).toBe('stamps');
+    expect(actionFor({ key: 'D' })).toBe('lapse');
     expect(actionFor({ key: '7' })).toBeNull();
     expect(actionFor({ key: 'q' })).toBeNull();
   });

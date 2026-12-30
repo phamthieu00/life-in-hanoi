@@ -50,6 +50,8 @@ export const stage = {
   userActiveAt: -1e9,
   status: '',
   bubble: '',
+  /** Bong bóng đang là một giấc mơ (vẽ kiểu đám mây suy nghĩ). */
+  dream: false,
   ride: null as null | {
     mode: 'bike' | 'walk';
     from: Spot;

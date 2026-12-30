@@ -1,6 +1,24 @@
 import { create } from 'zustand';
-import { WEEKEND_MODES, type WeekendMode } from './schedule';
-import { parseHanoi } from './time';
+import { WEEKEND_MODES, planDay, type WeekendMode } from './schedule';
+import { parseAlbum } from './stamps';
+import { DAY_S, hanoi, parseHanoi, startOfHanoiDay } from './time';
+
+/** Tua cả ngày: một giây thật bằng tám phút mô phỏng, từ lúc thức dậy tới lúc đi ngủ mất chừng hai phút. */
+export const LAPSE_SPEED = 480;
+/** Bắt đầu trước lúc thức dậy và dừng sau lúc đi ngủ chừng này giây. */
+const LAPSE_PAD = 8 * 60;
+
+export interface Lapse {
+  /** Khoảng thời gian mô phỏng sẽ tua qua (ms epoch). */
+  start: number;
+  end: number;
+  /** Chỗ quay về khi tua xong: giờ mô phỏng, tốc độ, và có đang chạy giờ thật không. */
+  back: number;
+  backSpeed: number;
+  live: boolean;
+}
+
+export type PlanTab = 'plan' | 'inbox';
 
 interface AppState {
   /** Mốc thời gian thật và thời gian mô phỏng tương ứng; giờ mô phỏng = anchorSim + (thật - anchorReal) × speed. */
@@ -20,6 +38,13 @@ interface AppState {
   cinema: boolean;
   /** Bưu thiếp vừa chụp (địa chỉ blob của ảnh và tên file gợi ý), null khi không mở. */
   photo: { url: string; name: string } | null;
+  /** Bảng lịch đang ở thẻ nào: lịch trong ngày hoặc hộp tin nhắn. */
+  planTab: PlanTab;
+  /** Sổ tem: mã tem → lúc nhận (ms epoch, giờ thật). Nhớ qua các lần mở trang. */
+  stamps: Record<string, number>;
+  stampsOpen: boolean;
+  /** Đang tua cả ngày (null nếu không). */
+  lapse: Lapse | null;
   setSpeed: (speed: number) => void;
   jumpTo: (ms: number) => void;
   goLive: () => void;
@@ -32,6 +57,12 @@ interface AppState {
   setPlanOpen: (on: boolean) => void;
   setCinema: (on: boolean) => void;
   setPhoto: (photo: { url: string; name: string } | null) => void;
+  setPlanTab: (tab: PlanTab) => void;
+  /** Nhận một con tem. Trả về false nếu đã có từ trước. */
+  award: (id: string) => boolean;
+  setStampsOpen: (on: boolean) => void;
+  startLapse: () => void;
+  stopLapse: () => void;
 }
 
 function savedSound(): boolean {
@@ -39,6 +70,14 @@ function savedSound(): boolean {
     return window.localStorage.getItem('sound') === '1';
   } catch {
     return false;
+  }
+}
+
+function savedStamps(): Record<string, number> {
+  try {
+    return parseAlbum(window.localStorage.getItem('stamps'));
+  } catch {
+    return {};
   }
 }
 
@@ -69,11 +108,16 @@ export const useApp = create<AppState>((set, get) => ({
   planOpen: false,
   cinema: false,
   photo: null,
-  setSpeed: (speed) => set({ anchorSim: simNow(), anchorReal: Date.now(), speed }),
-  jumpTo: (ms) => set({ anchorSim: ms, anchorReal: Date.now(), speed: get().speed }),
+  planTab: 'plan',
+  stamps: savedStamps(),
+  stampsOpen: false,
+  lapse: null,
+  // Người xem tự đổi tốc độ hoặc nhảy giờ giữa lúc tua cả ngày: coi như đã cầm lái, không quay về chỗ cũ nữa.
+  setSpeed: (speed) => set({ anchorSim: simNow(), anchorReal: Date.now(), speed, lapse: null }),
+  jumpTo: (ms) => set({ anchorSim: ms, anchorReal: Date.now(), speed: get().lapse ? 1 : get().speed, lapse: null }),
   goLive: () => {
     const now = Date.now();
-    set({ anchorSim: now, anchorReal: now, speed: 1 });
+    set({ anchorSim: now, anchorReal: now, speed: 1, lapse: null });
   },
   setWeekend: (weekend) => {
     try {
@@ -95,13 +139,49 @@ export const useApp = create<AppState>((set, get) => ({
   },
   setHudHidden: (hudHidden) => set({ hudHidden }),
   setHelpOpen: (helpOpen) => set({ helpOpen }),
-  setPlanOpen: (planOpen) => set({ planOpen }),
-  // Điện ảnh là góc máy của cảnh chính, nên rời bản đồ toàn cảnh khi bật.
-  setCinema: (cinema) => set(cinema ? { cinema, overview: false, planOpen: false } : { cinema }),
+  setPlanOpen: (planOpen) => set(planOpen ? { planOpen, stampsOpen: false } : { planOpen }),
+  // Điện ảnh là góc máy của cảnh chính, nên rời bản đồ toàn cảnh khi bật. Rời điện ảnh giữa lúc tua cả ngày thì dừng tua.
+  setCinema: (cinema) => {
+    if (cinema) set({ cinema, overview: false, planOpen: false, stampsOpen: false });
+    else if (get().lapse) get().stopLapse();
+    else set({ cinema });
+  },
   setPhoto: (photo) => {
     const old = get().photo;
     if (old && old.url !== photo?.url) URL.revokeObjectURL(old.url);
     set({ photo });
+  },
+  setPlanTab: (planTab) => set({ planTab }),
+  award: (id) => {
+    if (get().stamps[id]) return false;
+    const stamps = { ...get().stamps, [id]: Date.now() };
+    try {
+      window.localStorage.setItem('stamps', JSON.stringify(stamps));
+    } catch {
+      // Không lưu được thì tem vẫn có trong phiên này.
+    }
+    set({ stamps });
+    return true;
+  },
+  setStampsOpen: (stampsOpen) => set(stampsOpen ? { stampsOpen, planOpen: false } : { stampsOpen }),
+  startLapse: () => {
+    const s = get();
+    if (s.lapse) return;
+    const now = simNow();
+    const day0 = startOfHanoiDay(now);
+    const plan = planDay(hanoi(now).dayIndex, s.weekend);
+    const awake = plan.find((p) => p.activity !== 'sleep');
+    const bed = plan[plan.length - 1];
+    const from = Math.max(0, (awake?.start ?? 0) - LAPSE_PAD);
+    const to = Math.min(DAY_S - 1, bed.activity === 'sleep' ? bed.start + LAPSE_PAD : DAY_S - 1);
+    const lapse: Lapse = { start: day0 + from * 1000, end: day0 + to * 1000, back: now, backSpeed: s.speed, live: isLive() };
+    set({ lapse, anchorSim: lapse.start, anchorReal: Date.now(), speed: LAPSE_SPEED, cinema: true, overview: false, planOpen: false, stampsOpen: false });
+  },
+  stopLapse: () => {
+    const { lapse } = get();
+    if (!lapse) return;
+    const now = Date.now();
+    set({ lapse: null, cinema: false, anchorSim: lapse.live ? now : lapse.back, anchorReal: now, speed: lapse.live ? 1 : lapse.backSpeed });
   },
 }));
 

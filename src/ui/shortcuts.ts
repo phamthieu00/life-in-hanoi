@@ -5,7 +5,7 @@ import { resolve, type WeekendMode } from '../core/schedule';
 import { stage } from '../core/stage';
 import { takePhoto } from './photo';
 
-export type Action = 'prev' | 'next' | 'now' | 'map' | 'term' | 'sound' | 'hide' | 'help' | 'plan' | 'photo' | 'cinema' | 'close' | { speed: number };
+export type Action = 'prev' | 'next' | 'now' | 'map' | 'term' | 'sound' | 'hide' | 'help' | 'plan' | 'photo' | 'cinema' | 'stamps' | 'lapse' | 'close' | { speed: number };
 
 export interface KeyInput {
   key: string;
@@ -28,6 +28,8 @@ const KEYS: Record<string, Action> = {
   l: 'plan',
   p: 'photo',
   c: 'cinema',
+  b: 'stamps',
+  d: 'lapse',
   '?': 'help',
   escape: 'close',
 };
@@ -42,6 +44,8 @@ export const HELP: [keys: string, what: string][] = [
   ['L', 'Lịch hôm nay'],
   ['P', 'Chụp bưu thiếp'],
   ['C', 'Chế độ điện ảnh'],
+  ['D', 'Tua cả ngày'],
+  ['B', 'Sổ tem'],
   ['S', 'Âm thanh'],
   ['H', 'Ẩn / hiện giao diện'],
   ['?', 'Bảng này'],
@@ -87,10 +91,13 @@ export function run(a: Action): void {
   else if (a === 'plan') app.setPlanOpen(!app.planOpen);
   else if (a === 'photo') void takePhoto();
   else if (a === 'cinema') app.setCinema(!app.cinema);
+  else if (a === 'stamps') app.setStampsOpen(!app.stampsOpen);
+  else if (a === 'lapse') (app.lapse ? app.stopLapse : app.startLapse)();
   else {
     // Esc đóng lần lượt từ lớp trên cùng xuống.
     if (app.photo) app.setPhoto(null);
     else if (app.helpOpen) app.setHelpOpen(false);
+    else if (app.stampsOpen) app.setStampsOpen(false);
     else if (app.planOpen) app.setPlanOpen(false);
     else app.setCinema(false);
   }
